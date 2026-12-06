@@ -1319,11 +1319,11 @@ export async function inviteStaffMember(
 
   if (profileError) {
     // The auth user now exists with no profile row — say so plainly.
-    // Re-running the invite with the same email is the fix: signUp on an
-    // existing (unconfirmed) email is idempotent, and this RPC recovers
-    // cleanly as long as the profile still doesn't exist.
+    // Re-inviting does NOT recover it: this project auto-confirms signups,
+    // so a second signUp on the same email fails "User already registered".
+    // The login has to be linked to the location in the database.
     throw new Error(
-      `Auth account created but the staff profile failed to save (${profileError.message}). Invite this email again to finish setup.`
+      `The login was created but the staff profile failed to save (${profileError.message}). Don't invite this email again; the account must be finished in the database.`
     );
   }
 }

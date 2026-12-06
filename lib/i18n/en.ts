@@ -157,7 +157,7 @@ export const en = {
     noShiftWarning: "No shift is open — open one to take cash payments.",
     openShiftCta: "Open Shift",
     shiftOpeningQueued: "Shift opening is queued — it'll sync once you're back online. You can keep selling.",
-    shiftExpectedCash: "Expected cash",
+    shiftOpenSince: "Shift open since {time}",
   },
   admin: {
     dashboard: "Dashboard",
@@ -542,6 +542,8 @@ export const en = {
     closeShift: "Close Shift",
     closeShiftTitle: "Close Shift — Count the Drawer",
     countTheDrawer: "Count every note and coin in the drawer.",
+    blindCountHint: "Expected cash is shown after you close the shift, so count what's actually there.",
+    shiftClosedTitle: "Shift closed",
     denominationNotes: "Notes",
     denominationCoins: "Coins",
     countedTotal: "Counted Total",

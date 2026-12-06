@@ -455,9 +455,9 @@ export default function CounterView() {
         )}
 
         {showOpenShift && <OpenShiftDialog onClose={() => setShowOpenShift(false)} />}
-        {showCloseShift && shift && (
-          <CloseShiftDialog shift={shift} onClose={() => setShowCloseShift(false)} />
-        )}
+        {/* Not gated on `shift`: closing it nulls the query, and the dialog
+            must stay mounted to reveal the blind count's result. */}
+        {showCloseShift && <CloseShiftDialog onClose={() => setShowCloseShift(false)} />}
 
         <OrderQueue
           orders={orders}

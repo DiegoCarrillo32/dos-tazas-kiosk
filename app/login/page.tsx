@@ -46,6 +46,7 @@ export default function LoginPage() {
       // server render and resets profileMemo (lib/queries.ts) — important
       // on a shared kiosk so the next cashier's profile lookup can't be
       // served from a client-side module that survived the login.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate full reload, see above
       window.location.assign("/");
     }
   };

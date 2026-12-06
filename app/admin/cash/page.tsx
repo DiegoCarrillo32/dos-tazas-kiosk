@@ -339,9 +339,9 @@ export default function CashDrawerPage() {
       )}
 
       {/* Close shift modal */}
-      {showClose && shift && (
-        <CloseShiftDialog shift={shift} onClose={() => setShowClose(false)} />
-      )}
+      {/* Not gated on `shift`: closing it nulls the query, and the dialog
+          must stay mounted to reveal the blind count's result. */}
+      {showClose && <CloseShiftDialog onClose={() => setShowClose(false)} />}
 
       {/* Z-report viewer (history reprint) */}
       {viewedSummary && (

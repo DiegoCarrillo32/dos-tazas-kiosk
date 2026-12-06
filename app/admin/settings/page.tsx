@@ -2,13 +2,13 @@
 
 import { useState, useEffect } from "react";
 import { Save, User, LogOut, Store } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import {
   useCurrentProfile,
   useUpdateOwnProfile,
   useLocationSettings,
   useUpdateLocationSettings,
+  useLogout,
 } from "@/lib/hooks";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -336,7 +336,6 @@ function BusinessSettingsForm({ settings }: { settings: LocationSettings | null 
 }
 
 export default function SettingsPage() {
-  const router = useRouter();
   const supabase = createClient();
   const { data: profile, isLoading } = useCurrentProfile();
   const [email, setEmail] = useState("");
@@ -351,10 +350,11 @@ export default function SettingsPage() {
     });
   }, [supabase.auth]);
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/login");
-  };
+  // The shared logout, not a bare signOut(): it refuses while queued
+  // offline sales still need this session to sync, and wipes the cached
+  // profile, the persisted query cache and the offline shell so the next
+  // person on this device can't rehydrate this admin's data.
+  const handleLogout = useLogout();
 
   if (isLoading || authLoading || !profile) {
     return (

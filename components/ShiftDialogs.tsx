@@ -109,13 +109,7 @@ export function OpenShiftDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function CloseShiftDialog({
-  shift,
-  onClose,
-}: {
-  shift: ShiftSummary;
-  onClose: () => void;
-}) {
+export function CloseShiftDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const confirmDialog = useConfirm();
@@ -123,6 +117,12 @@ export function CloseShiftDialog({
   const [breakdown, setBreakdown] = useState<CountedBreakdown>({});
   const [closingNote, setClosingNote] = useState("");
   const [showQueue, setShowQueue] = useState(false);
+  // Blind count: the expected figure and the variance stay hidden until
+  // close_shift has recorded the count. Showing them while counting lets
+  // a cashier "count" to whatever the screen says, which is the one thing
+  // a drawer reconciliation exists to prevent. close_shift returns the
+  // final summary, so the reveal is the server's own numbers.
+  const [closed, setClosed] = useState<ShiftSummary | null>(null);
   // close_shift computes the Z-report from what the SERVER already knows —
   // it has no idea a device still has unsent sales in its own outbox. This
   // guard lives here (not at the counter/admin call sites) so every path
@@ -132,23 +132,21 @@ export function CloseShiftDialog({
   const blockedByOutbox = pendingCount + failedCount;
 
   const countedTotal = denominationTotal(breakdown);
-  const variance = countedTotal - shift.expected_cash;
-  // Strict equality would paint a genuinely balanced drawer red over a
-  // numeric(10,2) round-trip artifact — and over the centimos the IVA split
-  // leaves in expected_cash, which no till can actually be short of.
-  // isZeroMoney compares on the displayed (whole-colón) value.
-  const balanced = isZeroMoney(variance);
 
   const handleCloseShift = async () => {
     if (!(await confirmDialog(t("cash.confirmClose")))) return;
     closeMut.mutate(
       { countedCash: countedTotal, countedBreakdown: breakdown, note: closingNote.trim() || null },
       {
-        onSuccess: onClose,
+        onSuccess: (summary) => setClosed(summary),
         onError: () => toast(t("cash.errorGeneric")),
       }
     );
   };
+
+  if (closed) {
+    return <ShiftClosedResult summary={closed} onClose={onClose} />;
+  }
 
   return (
     <Modal
@@ -180,14 +178,56 @@ export function CloseShiftDialog({
           </div>
         )}
         {showQueue && <SyncQueueDialog onClose={() => setShowQueue(false)} />}
-        <p className="text-sm text-expresso/60">{t("cash.countTheDrawer")}</p>
+        <div className="space-y-1">
+          <p className="text-sm text-expresso/60">{t("cash.countTheDrawer")}</p>
+          <p className="text-xs text-expresso/50">{t("cash.blindCountHint")}</p>
+        </div>
         <DenominationCounter breakdown={breakdown} onChange={setBreakdown} />
 
+        <div>
+          <Label className="mb-1 block">{t("cash.closingNote")}</Label>
+          <Input
+            type="text"
+            value={closingNote}
+            onChange={(e) => setClosingNote(e.target.value)}
+            placeholder={t("cash.closingNotePlaceholder")}
+          />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** The reveal after a blind count: what was counted against what the server expected. */
+function ShiftClosedResult({ summary, onClose }: { summary: ShiftSummary; onClose: () => void }) {
+  const t = useT();
+  const counted = summary.counted_cash ?? 0;
+  const variance = summary.cash_variance ?? counted - summary.expected_cash;
+  // Strict equality would paint a genuinely balanced drawer red over a
+  // numeric(10,2) round-trip artifact — and over the centimos the IVA split
+  // leaves in expected_cash, which no till can actually be short of.
+  // isZeroMoney compares on the displayed (whole-colón) value.
+  const balanced = isZeroMoney(variance);
+
+  return (
+    <Modal
+      onClose={onClose}
+      title={t("cash.shiftClosedTitle")}
+      footer={
+        <Button size="lg" className="w-full" onClick={onClose}>
+          {t("common.close")}
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex justify-between items-center p-4 rounded-xl bg-warm-roast/5 border border-warm-roast/10">
+          <span className="text-sm font-medium text-expresso/70">{t("cash.countedCash")}</span>
+          <span className="font-bold text-expresso tabular-nums">{formatMoney(counted, "CRC")}</span>
+        </div>
         <div className="flex justify-between items-center p-4 rounded-xl bg-warm-roast/5 border border-warm-roast/10">
           <span className="text-sm font-medium text-expresso/70">{t("cash.expectedCash")}</span>
-          <span className="font-bold text-expresso">{formatMoney(shift.expected_cash, "CRC")}</span>
+          <span className="font-bold text-expresso tabular-nums">{formatMoney(summary.expected_cash, "CRC")}</span>
         </div>
-
         <div
           className={cn(
             "flex items-center justify-between p-4 rounded-xl border",
@@ -202,7 +242,7 @@ export function CloseShiftDialog({
             ) : (
               <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400" />
             )}
-            {t("cash.variance")}
+            {balanced ? t("cash.balanced") : variance > 0 ? t("cash.over") : t("cash.short")}
           </span>
           <span
             className={cn(
@@ -213,16 +253,6 @@ export function CloseShiftDialog({
             {!balanced && variance > 0 ? "+" : ""}
             {formatMoney(variance, "CRC")}
           </span>
-        </div>
-
-        <div>
-          <Label className="mb-1 block">{t("cash.closingNote")}</Label>
-          <Input
-            type="text"
-            value={closingNote}
-            onChange={(e) => setClosingNote(e.target.value)}
-            placeholder={t("cash.closingNotePlaceholder")}
-          />
         </div>
       </div>
     </Modal>

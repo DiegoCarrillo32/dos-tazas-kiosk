@@ -2,7 +2,6 @@
 
 import { AlertTriangle, Lock, Wallet } from "lucide-react";
 import type { ShiftSummary } from "@/lib/types";
-import { formatMoney } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
 
 /**
@@ -54,9 +53,15 @@ export function ShiftBanner({
 
   return (
     <div className="shrink-0 px-4 py-1.5 bg-warm-roast/5 border-b border-warm-roast/10 flex items-center justify-between gap-3 text-sm text-expresso/70">
+      {/* Deliberately NOT the expected cash: a cashier who can watch the
+          running figure all shift can make the closing count match it, which
+          defeats the blind count in CloseShiftDialog. Admins still see it on
+          /admin/cash. */}
       <span className="flex items-center gap-1.5">
         <Wallet className="w-3.5 h-3.5" />
-        {t("counter.shiftExpectedCash")}: <span className="font-semibold text-expresso">{formatMoney(shift.expected_cash, "CRC")}</span>
+        {t("counter.shiftOpenSince", {
+          time: new Date(shift.opened_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        })}
       </span>
       <button
         onClick={onCloseShift}

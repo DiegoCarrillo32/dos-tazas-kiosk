@@ -159,7 +159,7 @@ export const es: Translations = {
     noShiftWarning: "No hay un turno abierto — abre uno para cobrar en efectivo.",
     openShiftCta: "Abrir turno",
     shiftOpeningQueued: "La apertura de turno está en cola — se sincronizará al reconectar. Puedes seguir vendiendo.",
-    shiftExpectedCash: "Efectivo esperado",
+    shiftOpenSince: "Turno abierto desde las {time}",
   },
   admin: {
     dashboard: "Panel",
@@ -544,6 +544,8 @@ export const es: Translations = {
     closeShift: "Cerrar turno",
     closeShiftTitle: "Cerrar turno — Contar la caja",
     countTheDrawer: "Cuenta cada billete y moneda en la caja.",
+    blindCountHint: "El efectivo esperado se muestra después de cerrar el turno: cuenta lo que realmente hay.",
+    shiftClosedTitle: "Turno cerrado",
     denominationNotes: "Billetes",
     denominationCoins: "Monedas",
     countedTotal: "Total contado",

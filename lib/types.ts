@@ -154,6 +154,13 @@ export type ShiftSummary = {
   counted_cash: number | null;
   counted_breakdown: CountedBreakdown | null;
   cash_variance: number | null;
+  /** Card and SINPE totals (00036): expected from orders, counted from the terminal batch / bank at close. */
+  expected_card: number;
+  counted_card: number | null;
+  card_variance: number | null;
+  expected_sinpe: number;
+  counted_sinpe: number | null;
+  sinpe_variance: number | null;
   closing_note: string | null;
   movements: CashMovement[];
   sales: {
@@ -182,6 +189,12 @@ export type ShiftListItem = {
   expected_cash: number | null;
   counted_cash: number | null;
   cash_variance: number | null;
+  expected_card: number | null;
+  counted_card: number | null;
+  card_variance: number | null;
+  expected_sinpe: number | null;
+  counted_sinpe: number | null;
+  sinpe_variance: number | null;
   closing_note: string | null;
   opened_by_name: string | null;
   closed_by_name: string | null;

@@ -1365,11 +1365,15 @@ export async function closeShift(params: {
   countedCash: number;
   countedBreakdown?: CountedBreakdown | null;
   note?: string | null;
+  countedCard?: number | null;
+  countedSinpe?: number | null;
 }): Promise<ShiftSummary> {
   const { data, error } = await supabase().rpc("close_shift", {
     p_counted_cash: params.countedCash,
     p_counted_breakdown: params.countedBreakdown ?? null,
     p_note: params.note ?? undefined,
+    p_counted_card: params.countedCard ?? undefined,
+    p_counted_sinpe: params.countedSinpe ?? undefined,
   });
   if (error) throw error;
   return data as ShiftSummary;

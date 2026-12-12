@@ -403,6 +403,8 @@ export function useCloseShift() {
       countedCash: number;
       countedBreakdown?: CountedBreakdown | null;
       note?: string | null;
+      countedCard?: number | null;
+      countedSinpe?: number | null;
     }) => closeShift(params),
     onSuccess: () => invalidateShift(qc),
   });

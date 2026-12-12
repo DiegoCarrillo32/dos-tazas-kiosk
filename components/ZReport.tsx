@@ -148,6 +148,28 @@ export function ZReport({
             )}
           </div>
 
+          {(summary.counted_card != null || summary.counted_sinpe != null) && (
+            <>
+              <div className="border-t border-dashed border-expresso/40 my-2" />
+              <div className="space-y-0.5">
+                {summary.counted_card != null && (
+                  <>
+                    <Row label={t("cash.expectedCard")} value={money(summary.expected_card)} />
+                    <Row label={t("cash.countedCard")} value={money(summary.counted_card)} />
+                    <VarianceRow label={t("cash.variance")} variance={summary.card_variance} money={money} />
+                  </>
+                )}
+                {summary.counted_sinpe != null && (
+                  <>
+                    <Row label={t("cash.expectedSinpe")} value={money(summary.expected_sinpe)} />
+                    <Row label={t("cash.countedSinpe")} value={money(summary.counted_sinpe)} />
+                    <VarianceRow label={t("cash.variance")} variance={summary.sinpe_variance} money={money} />
+                  </>
+                )}
+              </div>
+            </>
+          )}
+
           {summary.movements.length > 0 && (
             <>
               <div className="border-t border-dashed border-expresso/40 my-2" />
@@ -199,6 +221,26 @@ function Row({ label, value }: { label: string; value: string }) {
     <div className="flex justify-between gap-2">
       <span className="text-expresso/70">{label}</span>
       <span className="tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function VarianceRow({
+  label,
+  variance,
+  money,
+}: {
+  label: string;
+  variance: number | null;
+  money: (n: number | null) => string;
+}) {
+  const zero = isZeroMoney(variance);
+  return (
+    <div className={`flex justify-between gap-2 font-bold ${variance != null && !zero ? "text-red-600" : ""}`}>
+      <span>{label}</span>
+      <span className="tabular-nums">
+        {variance != null ? (!zero && variance > 0 ? "+" : "") + money(variance) : "—"}
+      </span>
     </div>
   );
 }

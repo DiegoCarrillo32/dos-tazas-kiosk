@@ -959,7 +959,9 @@ export type Database = {
       close_shift: {
         Args: {
           p_counted_breakdown?: Json
+          p_counted_card?: number
           p_counted_cash: number
+          p_counted_sinpe?: number
           p_note?: string
         }
         Returns: Json

@@ -116,6 +116,11 @@ export function CloseShiftDialog({ onClose }: { onClose: () => void }) {
   const closeMut = useCloseShift();
   const [breakdown, setBreakdown] = useState<CountedBreakdown>({});
   const [closingNote, setClosingNote] = useState("");
+  // Card and SINPE totals as staff read them off the terminal batch report
+  // and the bank. Kept as strings so an untouched field ("") stays distinct
+  // from a typed 0 — both are required, and 0 is a valid answer.
+  const [cardTotal, setCardTotal] = useState("");
+  const [sinpeTotal, setSinpeTotal] = useState("");
   const [showQueue, setShowQueue] = useState(false);
   // Blind count: the expected figure and the variance stay hidden until
   // close_shift has recorded the count. Showing them while counting lets
@@ -132,11 +137,19 @@ export function CloseShiftDialog({ onClose }: { onClose: () => void }) {
   const blockedByOutbox = pendingCount + failedCount;
 
   const countedTotal = denominationTotal(breakdown);
+  const nonCashMissing = cardTotal.trim() === "" || sinpeTotal.trim() === "";
+  const toAmount = (v: string) => Math.max(0, Math.round(Number(v) || 0));
 
   const handleCloseShift = async () => {
     if (!(await confirmDialog(t("cash.confirmClose")))) return;
     closeMut.mutate(
-      { countedCash: countedTotal, countedBreakdown: breakdown, note: closingNote.trim() || null },
+      {
+        countedCash: countedTotal,
+        countedBreakdown: breakdown,
+        note: closingNote.trim() || null,
+        countedCard: toAmount(cardTotal),
+        countedSinpe: toAmount(sinpeTotal),
+      },
       {
         onSuccess: (summary) => setClosed(summary),
         onError: () => toast(t("cash.errorGeneric")),
@@ -158,7 +171,7 @@ export function CloseShiftDialog({ onClose }: { onClose: () => void }) {
           size="lg"
           className="w-full bg-coffee-fruit hover:bg-fruit-light text-white border-transparent"
           isLoading={closeMut.isPending}
-          disabled={blockedByOutbox > 0}
+          disabled={blockedByOutbox > 0 || nonCashMissing}
           onClick={handleCloseShift}
         >
           {t("cash.closeShiftButton")}
@@ -184,6 +197,39 @@ export function CloseShiftDialog({ onClose }: { onClose: () => void }) {
         </div>
         <DenominationCounter breakdown={breakdown} onChange={setBreakdown} />
 
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-expresso">{t("cash.nonCashTitle")}</p>
+            <p className="text-xs text-expresso/50">{t("cash.nonCashHint")}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label className="mb-1 block">{t("cash.cardTotal")}</Label>
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={cardTotal}
+                onChange={(e) => setCardTotal(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block">{t("cash.sinpeTotal")}</Label>
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={sinpeTotal}
+                onChange={(e) => setSinpeTotal(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+          </div>
+        </div>
+
         <div>
           <Label className="mb-1 block">{t("cash.closingNote")}</Label>
           <Input
@@ -201,13 +247,6 @@ export function CloseShiftDialog({ onClose }: { onClose: () => void }) {
 /** The reveal after a blind count: what was counted against what the server expected. */
 function ShiftClosedResult({ summary, onClose }: { summary: ShiftSummary; onClose: () => void }) {
   const t = useT();
-  const counted = summary.counted_cash ?? 0;
-  const variance = summary.cash_variance ?? counted - summary.expected_cash;
-  // Strict equality would paint a genuinely balanced drawer red over a
-  // numeric(10,2) round-trip artifact — and over the centimos the IVA split
-  // leaves in expected_cash, which no till can actually be short of.
-  // isZeroMoney compares on the displayed (whole-colón) value.
-  const balanced = isZeroMoney(variance);
 
   return (
     <Modal
@@ -219,42 +258,96 @@ function ShiftClosedResult({ summary, onClose }: { summary: ShiftSummary; onClos
         </Button>
       }
     >
-      <div className="space-y-3">
-        <div className="flex justify-between items-center p-4 rounded-xl bg-warm-roast/5 border border-warm-roast/10">
-          <span className="text-sm font-medium text-expresso/70">{t("cash.countedCash")}</span>
-          <span className="font-bold text-expresso tabular-nums">{formatMoney(counted, "CRC")}</span>
-        </div>
-        <div className="flex justify-between items-center p-4 rounded-xl bg-warm-roast/5 border border-warm-roast/10">
-          <span className="text-sm font-medium text-expresso/70">{t("cash.expectedCash")}</span>
-          <span className="font-bold text-expresso tabular-nums">{formatMoney(summary.expected_cash, "CRC")}</span>
-        </div>
-        <div
-          className={cn(
-            "flex items-center justify-between p-4 rounded-xl border",
-            balanced
-              ? "bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900/40"
-              : "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/40"
-          )}
-        >
-          <span className="flex items-center gap-2 text-sm font-medium text-expresso">
-            {balanced ? (
-              <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400" />
-            )}
-            {balanced ? t("cash.balanced") : variance > 0 ? t("cash.over") : t("cash.short")}
-          </span>
-          <span
-            className={cn(
-              "font-bold tabular-nums",
-              balanced ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"
-            )}
-          >
-            {!balanced && variance > 0 ? "+" : ""}
-            {formatMoney(variance, "CRC")}
-          </span>
-        </div>
+      <div className="space-y-5">
+        <ReconcileBlock
+          countedLabel={t("cash.countedCash")}
+          expectedLabel={t("cash.expectedCash")}
+          counted={summary.counted_cash}
+          expected={summary.expected_cash}
+          variance={summary.cash_variance}
+        />
+        {summary.counted_card != null && (
+          <ReconcileBlock
+            countedLabel={t("cash.countedCard")}
+            expectedLabel={t("cash.expectedCard")}
+            counted={summary.counted_card}
+            expected={summary.expected_card}
+            variance={summary.card_variance}
+          />
+        )}
+        {summary.counted_sinpe != null && (
+          <ReconcileBlock
+            countedLabel={t("cash.countedSinpe")}
+            expectedLabel={t("cash.expectedSinpe")}
+            counted={summary.counted_sinpe}
+            expected={summary.expected_sinpe}
+            variance={summary.sinpe_variance}
+          />
+        )}
       </div>
     </Modal>
+  );
+}
+
+/** One counted-vs-expected pair with its variance, shared by cash, card and SINPE. */
+function ReconcileBlock({
+  countedLabel,
+  expectedLabel,
+  counted,
+  expected,
+  variance,
+}: {
+  countedLabel: string;
+  expectedLabel: string;
+  counted: number | null;
+  expected: number;
+  variance: number | null;
+}) {
+  const t = useT();
+  const countedValue = counted ?? 0;
+  const diff = variance ?? countedValue - expected;
+  // Strict equality would paint a genuinely balanced drawer red over a
+  // numeric(10,2) round-trip artifact — and over the centimos the IVA split
+  // leaves in the expected figure, which no till can actually be short of.
+  // isZeroMoney compares on the displayed (whole-colón) value.
+  const balanced = isZeroMoney(diff);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-between items-center p-4 rounded-xl bg-warm-roast/5 border border-warm-roast/10">
+        <span className="text-sm font-medium text-expresso/70">{countedLabel}</span>
+        <span className="font-bold text-expresso tabular-nums">{formatMoney(countedValue, "CRC")}</span>
+      </div>
+      <div className="flex justify-between items-center p-4 rounded-xl bg-warm-roast/5 border border-warm-roast/10">
+        <span className="text-sm font-medium text-expresso/70">{expectedLabel}</span>
+        <span className="font-bold text-expresso tabular-nums">{formatMoney(expected, "CRC")}</span>
+      </div>
+      <div
+        className={cn(
+          "flex items-center justify-between p-4 rounded-xl border",
+          balanced
+            ? "bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900/40"
+            : "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/40"
+        )}
+      >
+        <span className="flex items-center gap-2 text-sm font-medium text-expresso">
+          {balanced ? (
+            <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400" />
+          )}
+          {balanced ? t("cash.balanced") : diff > 0 ? t("cash.over") : t("cash.short")}
+        </span>
+        <span
+          className={cn(
+            "font-bold tabular-nums",
+            balanced ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"
+          )}
+        >
+          {!balanced && diff > 0 ? "+" : ""}
+          {formatMoney(diff, "CRC")}
+        </span>
+      </div>
+    </div>
   );
 }

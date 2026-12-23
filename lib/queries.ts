@@ -4,6 +4,8 @@ import type {
   MenuItem,
   Modifier,
   ModifierOption,
+  Ingredient,
+  RecipeItem,
   Order,
   CartItem,
   PaymentMethod,
@@ -371,6 +373,82 @@ export async function deleteModifier(id: string): Promise<"deleted" | "archived"
   });
   if (error) throw error;
   return (data as "deleted" | "archived") ?? "archived";
+}
+
+// ─── Ingredients & Recipes (costing) ───────────────────────────────
+
+export async function fetchIngredients(): Promise<Ingredient[]> {
+  const locationId = await getLocationId();
+  const { data, error } = await supabase()
+    .from("ingredients")
+    .select("*")
+    .eq("location_id", locationId)
+    .order("name");
+  if (error) throw error;
+  return (data ?? []) as Ingredient[];
+}
+
+export type IngredientInput = {
+  name: string;
+  category: string | null;
+  unit: Ingredient["unit"];
+  purchase_description: string | null;
+  purchase_price: number;
+  purchase_quantity: number;
+  is_estimate: boolean;
+  notes: string | null;
+};
+
+export async function createIngredient(input: IngredientInput): Promise<void> {
+  const locationId = await getLocationId();
+  const { error } = await supabase()
+    .from("ingredients")
+    .insert({ ...input, location_id: locationId });
+  if (error) throw error;
+}
+
+export async function updateIngredient(id: string, updates: Partial<IngredientInput>): Promise<void> {
+  const { error } = await supabase().from("ingredients").update(updates).eq("id", id);
+  if (error) throw error;
+}
+
+/** Fails with Postgres 23503 while the ingredient is still used in a recipe. */
+export async function deleteIngredient(id: string): Promise<void> {
+  const { error } = await supabase().from("ingredients").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Every recipe line of the location (RLS scopes it), with its ingredient. */
+export async function fetchRecipeItems(): Promise<RecipeItem[]> {
+  const { data, error } = await supabase()
+    .from("recipe_items")
+    .select("*, ingredient:ingredients(*)")
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as RecipeItem[];
+}
+
+export async function createRecipeItem(input: {
+  menu_item_id: string;
+  ingredient_id: string;
+  quantity: number;
+  is_estimate: boolean;
+}): Promise<void> {
+  const { error } = await supabase().from("recipe_items").insert(input);
+  if (error) throw error;
+}
+
+export async function updateRecipeItem(
+  id: string,
+  updates: { quantity?: number; is_estimate?: boolean }
+): Promise<void> {
+  const { error } = await supabase().from("recipe_items").update(updates).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteRecipeItem(id: string): Promise<void> {
+  const { error } = await supabase().from("recipe_items").delete().eq("id", id);
+  if (error) throw error;
 }
 
 // ─── Modifier Options ──────────────────────────────────────────────

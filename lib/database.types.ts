@@ -107,6 +107,57 @@ export type Database = {
           },
         ]
       }
+      ingredients: {
+        Row: {
+          category: string | null
+          created_at: string
+          id: string
+          is_estimate: boolean
+          location_id: string
+          name: string
+          notes: string | null
+          purchase_description: string | null
+          purchase_price: number
+          purchase_quantity: number
+          unit: string
+          unit_cost: number | null
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          is_estimate?: boolean
+          location_id: string
+          name: string
+          notes?: string | null
+          purchase_description?: string | null
+          purchase_price?: number
+          purchase_quantity?: number
+          unit: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          is_estimate?: boolean
+          location_id?: string
+          name?: string
+          notes?: string | null
+          purchase_description?: string | null
+          purchase_price?: number
+          purchase_quantity?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ingredients_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       location_members: {
         Row: {
           created_at: string
@@ -548,6 +599,7 @@ export type Database = {
           quantity: number
           tax_amount: number
           total_price: number
+          unit_cost: number | null
           unit_price: number
         }
         Insert: {
@@ -559,6 +611,7 @@ export type Database = {
           quantity?: number
           tax_amount?: number
           total_price: number
+          unit_cost?: number | null
           unit_price: number
         }
         Update: {
@@ -570,6 +623,7 @@ export type Database = {
           quantity?: number
           tax_amount?: number
           total_price?: number
+          unit_cost?: number | null
           unit_price?: number
         }
         Relationships: [
@@ -743,6 +797,51 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recipe_items: {
+        Row: {
+          created_at: string
+          id: string
+          ingredient_id: string
+          is_estimate: boolean
+          menu_item_id: string
+          notes: string | null
+          quantity: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ingredient_id: string
+          is_estimate?: boolean
+          menu_item_id: string
+          notes?: string | null
+          quantity: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ingredient_id?: string
+          is_estimate?: boolean
+          menu_item_id?: string
+          notes?: string | null
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recipe_items_ingredient_id_fkey"
+            columns: ["ingredient_id"]
+            isOneToOne: false
+            referencedRelation: "ingredients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recipe_items_menu_item_id_fkey"
+            columns: ["menu_item_id"]
+            isOneToOne: false
+            referencedRelation: "menu_items"
             referencedColumns: ["id"]
           },
         ]

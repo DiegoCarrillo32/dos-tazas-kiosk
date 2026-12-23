@@ -22,6 +22,7 @@ function projectEntryToOrder(e: OutboxEntry): QueueOrder {
     total_price: 0,
     tax_amount: 0,
     notes: null,
+    unit_cost: null,
     created_at: e.occurredAtIso,
     menu_item: { name: line.name } as OrderItem["menu_item"],
     modifiers: line.modifiers.map((name, j) => ({

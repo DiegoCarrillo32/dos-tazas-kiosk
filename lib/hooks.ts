@@ -50,6 +50,14 @@ import {
   updateModifierOption,
   deleteModifierOption,
   fetchMenuItemModifierLinks,
+  fetchIngredients,
+  createIngredient,
+  updateIngredient,
+  deleteIngredient,
+  fetchRecipeItems,
+  createRecipeItem,
+  updateRecipeItem,
+  deleteRecipeItem,
   setMenuItemModifiers,
   fetchStaffProfiles,
   updateStaffRole,
@@ -84,6 +92,8 @@ export const queryKeys = {
   allMenuItems: (includeArchived = false) =>
     ["allMenuItems", includeArchived] as const,
   modifiers: ["modifiers"] as const,
+  ingredients: ["ingredients"] as const,
+  recipeItems: ["recipeItems"] as const,
   menuItemModifierMap: ["menuItemModifierMap"] as const,
   menuItemModifierLinks: (id: string) => ["menuItemModifierLinks", id] as const,
   parkedOrders: ["parkedOrders"] as const,
@@ -131,6 +141,39 @@ export function useAllMenuItems(includeArchived = false) {
     staleTime: MED_CACHE,
   });
 }
+
+// ─── Ingredients & Recipes (costing) ───────────────────────────────
+
+export function useIngredients() {
+  return useQuery({ queryKey: queryKeys.ingredients, queryFn: fetchIngredients, staleTime: MED_CACHE });
+}
+
+export function useRecipeItems() {
+  return useQuery({ queryKey: queryKeys.recipeItems, queryFn: fetchRecipeItems, staleTime: MED_CACHE });
+}
+
+/** Ingredient prices feed every recipe cost, so both caches refresh together. */
+function useCostingMutation<TArgs>(fn: (args: TArgs) => Promise<void>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.ingredients });
+      qc.invalidateQueries({ queryKey: queryKeys.recipeItems });
+    },
+  });
+}
+
+export const useCreateIngredient = () => useCostingMutation(createIngredient);
+export const useUpdateIngredient = () =>
+  useCostingMutation(({ id, updates }: { id: string; updates: Parameters<typeof updateIngredient>[1] }) =>
+    updateIngredient(id, updates));
+export const useDeleteIngredient = () => useCostingMutation(deleteIngredient);
+export const useCreateRecipeItem = () => useCostingMutation(createRecipeItem);
+export const useUpdateRecipeItem = () =>
+  useCostingMutation(({ id, updates }: { id: string; updates: Parameters<typeof updateRecipeItem>[1] }) =>
+    updateRecipeItem(id, updates));
+export const useDeleteRecipeItem = () => useCostingMutation(deleteRecipeItem);
 
 // ─── Modifiers ─────────────────────────────────────────────────────
 

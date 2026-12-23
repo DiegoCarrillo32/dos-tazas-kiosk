@@ -21,6 +21,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { useToast } from "@/components/ui/Feedback";
 import { Receipt } from "@/components/Receipt";
 import { formatMoney } from "@/lib/utils";
+import { orderProfit } from "@/lib/costing";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { usePagination } from "@/lib/usePagination";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -201,6 +202,7 @@ export default function TransactionHistory() {
                 </div>
               )}
               <div className="flex justify-between gap-3"><span className="text-expresso/60">{t("history.total")}</span><span className="font-bold text-expresso">{formatMoney(selectedOrder.total_amount, "CRC")}</span></div>
+              {isAdmin && <OrderProfitLines order={selectedOrder} />}
               <div className="flex justify-between gap-3"><span className="text-expresso/60">{t("history.payment")}</span><span className="text-expresso">{selectedOrder.payment_method?.toUpperCase() ?? "—"}</span></div>
               {selectedOrder.payment_reference && (<div className="flex justify-between gap-3"><span className="text-expresso/60 shrink-0">{t("history.reference")}</span><span className="text-expresso text-right break-all">{selectedOrder.payment_reference}</span></div>)}
               {selectedOrder.customer_name && (
@@ -341,5 +343,22 @@ export default function TransactionHistory() {
         <Pagination {...pg} />
       </div>
     </div>
+  );
+}
+
+/** Cost frozen at sale time and the resulting profit (admins only). */
+function OrderProfitLines({ order }: { order: Order }) {
+  const t = useT();
+  const items = order.order_items ?? [];
+  if (!items.some((i) => i.unit_cost != null)) {
+    return <p className="text-xs text-expresso/50 text-right">{t("history.costUnknown")}</p>;
+  }
+  const { cost, profit, complete } = orderProfit(order);
+  return (
+    <>
+      <div className="flex justify-between gap-3"><span className="text-expresso/60">{t("history.cost")}</span><span className="text-expresso">{formatMoney(cost, "CRC")}</span></div>
+      <div className="flex justify-between gap-3"><span className="text-expresso/60">{t("history.profit")}</span><span className="font-bold text-expresso">{formatMoney(profit, "CRC")}</span></div>
+      {!complete && <p className="text-xs text-amber-700 dark:text-amber-300 text-right">{t("history.profitPartial")}</p>}
+    </>
   );
 }

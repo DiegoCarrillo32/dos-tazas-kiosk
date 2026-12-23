@@ -84,6 +84,19 @@ export type Modifier = Tables<"modifiers"> & {
 
 export type ModifierOption = Tables<"modifier_options">;
 
+// ─── Costing ───────────────────────────────────────────────────────
+
+export type IngredientUnit = "g" | "ml" | "unidad";
+
+export type Ingredient = Omit<Tables<"ingredients">, "unit"> & {
+  unit: IngredientUnit;
+};
+
+export type RecipeItem = Tables<"recipe_items"> & {
+  // Joined data
+  ingredient?: Ingredient;
+};
+
 export type Table = Omit<Tables<"tables">, "sort_order"> & {
   /** Same nullable-in-schema, always-populated-in-practice case as Category.sort_order. */
   sort_order: number;

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat } from "lucide-react";
+import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, HandCoins } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
@@ -16,6 +16,7 @@ import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 type NavKey =
   | "admin.dashboard"
   | "admin.analytics"
+  | "admin.profit"
   | "admin.menuInventory"
   | "admin.tables"
   | "admin.modifiers"
@@ -31,6 +32,7 @@ type NavKey =
 const NAV_ITEMS: { href: string; labelKey: NavKey; icon: React.ElementType }[] = [
   { href: "/admin", labelKey: "admin.dashboard", icon: LayoutDashboard },
   { href: "/admin/analytics", labelKey: "admin.analytics", icon: BarChart3 },
+  { href: "/admin/profit", labelKey: "admin.profit", icon: HandCoins },
   { href: "/admin/menu", labelKey: "admin.menuInventory", icon: MenuIcon },
   { href: "/admin/tables", labelKey: "admin.tables", icon: Armchair },
   { href: "/admin/modifiers", labelKey: "admin.modifiers", icon: SlidersHorizontal },

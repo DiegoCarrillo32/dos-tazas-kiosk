@@ -7,7 +7,6 @@ import {
   useAllMenuItems,
   useIngredients,
   useRecipeItems,
-  useLocationSettings,
   useCreateRecipeItem,
   useUpdateRecipeItem,
   useDeleteRecipeItem,
@@ -18,7 +17,7 @@ import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { useToast } from "@/components/ui/Feedback";
 import { cn, formatMoney, normalizeText } from "@/lib/utils";
-import { MIN_MARGIN, formatUnitCost, margin, netOfTax, recipeCost } from "@/lib/costing";
+import { MIN_MARGIN, formatUnitCost, margin, recipeCost } from "@/lib/costing";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { CardListSkeleton } from "../_components/Skeletons";
 
@@ -26,8 +25,6 @@ export default function RecipesPage() {
   const t = useT();
   const { data: items = [], isLoading: loadingItems } = useAllMenuItems();
   const { data: recipeItems = [], isLoading: loadingRecipes } = useRecipeItems();
-  const { data: settings } = useLocationSettings();
-  const taxRate = Number(settings?.tax_rate ?? 0.13);
 
   const [search, setSearch] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -96,7 +93,6 @@ export default function RecipesPage() {
                     key={p.id}
                     product={p}
                     lines={linesByItem[p.id] ?? []}
-                    taxRate={taxRate}
                     expanded={expandedId === p.id}
                     onToggle={() => setExpandedId(expandedId === p.id ? null : p.id)}
                   />
@@ -113,20 +109,18 @@ export default function RecipesPage() {
 function ProductRow({
   product,
   lines,
-  taxRate,
   expanded,
   onToggle,
 }: {
   product: MenuItem;
   lines: RecipeItem[];
-  taxRate: number;
   expanded: boolean;
   onToggle: () => void;
 }) {
   const t = useT();
   const price = Number(product.price);
   const cost = recipeCost(lines);
-  const m = cost == null ? null : margin(price, cost, taxRate);
+  const m = cost == null ? null : margin(price, cost);
   const hasEstimates = lines.some((l) => l.is_estimate || l.ingredient?.is_estimate);
   const below = m != null && m < MIN_MARGIN;
 
@@ -165,7 +159,7 @@ function ProductRow({
           </div>
         )}
       </button>
-      {expanded && <RecipeEditor product={product} lines={lines} cost={cost} taxRate={taxRate} />}
+      {expanded && <RecipeEditor product={product} lines={lines} cost={cost} />}
     </div>
   );
 }
@@ -174,12 +168,10 @@ function RecipeEditor({
   product,
   lines,
   cost,
-  taxRate,
 }: {
   product: MenuItem;
   lines: RecipeItem[];
   cost: number | null;
-  taxRate: number;
 }) {
   const t = useT();
   const toast = useToast();
@@ -194,7 +186,7 @@ function RecipeEditor({
   const used = new Set(lines.map((l) => l.ingredient_id));
   const available = ingredients.filter((i) => !used.has(i.id));
   const newUnit = ingredients.find((i) => i.id === newIngredientId)?.unit;
-  const net = netOfTax(Number(product.price), taxRate);
+  const price = Number(product.price);
   const onError = () => toast(t("recipes.failedToSave"));
 
   const addLine = () => {
@@ -301,9 +293,9 @@ function RecipeEditor({
 
       {cost != null && (
         <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 pt-2 border-t border-warm-roast/10 text-sm">
-          <span className="text-expresso/60">{t("recipes.price")}: <span className="text-expresso font-medium">{formatMoney(net, "CRC")}</span></span>
+          <span className="text-expresso/60">{t("recipes.price")}: <span className="text-expresso font-medium">{formatMoney(price, "CRC")}</span></span>
           <span className="text-expresso/60">{t("recipes.cost")}: <span className="text-expresso font-medium">{formatMoney(cost, "CRC")}</span></span>
-          <span className="text-expresso/60">{t("recipes.profit")}: <span className="text-expresso font-bold">{formatMoney(net - cost, "CRC")}</span></span>
+          <span className="text-expresso/60">{t("recipes.profit")}: <span className="text-expresso font-bold">{formatMoney(price - cost, "CRC")}</span></span>
         </div>
       )}
     </div>

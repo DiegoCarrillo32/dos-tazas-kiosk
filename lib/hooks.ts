@@ -21,6 +21,7 @@ import {
   fetchCompletedOrders,
   fetchOfflineSyncFlags,
   fetchSalesSummary,
+  fetchProfitReport,
   currentBusinessDate,
   fetchShiftSummary,
   fetchRecentShifts,
@@ -102,6 +103,9 @@ export const queryKeys = {
     ["completedOrders", start, end] as const,
   analytics: (start?: string, end?: string) =>
     ["analytics", start, end] as const,
+  // Under "analytics" so a refund refreshes it too.
+  profitReport: (start?: string, end?: string) =>
+    ["analytics", "profit", start, end] as const,
   staffProfiles: ["staffProfiles"] as const,
   currentProfile: ["currentProfile"] as const,
   sessionContext: ["sessionContext"] as const,
@@ -379,6 +383,15 @@ export function useSalesSummary(startDate?: string, endDate?: string) {
   return useQuery({
     queryKey: queryKeys.analytics(startDate, endDate),
     queryFn: () => fetchSalesSummary(startDate!, endDate!),
+    enabled: !!startDate && !!endDate,
+    staleTime: SHORT_CACHE,
+  });
+}
+
+export function useProfitReport(startDate?: string, endDate?: string) {
+  return useQuery({
+    queryKey: queryKeys.profitReport(startDate, endDate),
+    queryFn: () => fetchProfitReport(startDate!, endDate!),
     enabled: !!startDate && !!endDate,
     staleTime: SHORT_CACHE,
   });

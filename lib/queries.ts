@@ -1,4 +1,5 @@
 import { createClient, createEphemeralClient } from "@/utils/supabase/client";
+import { profitReport, type CostedOrder, type ProfitReport } from "./costing";
 import type {
   Category,
   MenuItem,
@@ -1491,4 +1492,41 @@ export async function fetchSalesSummary(
   });
   if (error) throw error;
   return data as SalesSummary;
+}
+
+/** PostgREST returns at most this many rows per request. */
+const PROFIT_PAGE_SIZE = 1000;
+
+/**
+ * Profit per day and per product for an inclusive local date range.
+ *
+ * Reduced in the browser, unlike sales_summary, so it shares its arithmetic
+ * with the per-order profit in History. Only the columns it needs travel.
+ * Voided and refunded orders are left out: a refund undoes the sale, the
+ * same way it puts the stock back (00032).
+ */
+export async function fetchProfitReport(startDate: string, endDate: string): Promise<ProfitReport> {
+  const locationId = await getLocationId();
+  const timeZone = await getTimeZone();
+  const { from, to } = localDayRangeToUtc(startDate, endDate, timeZone);
+
+  const orders: CostedOrder[] = [];
+  for (let offset = 0; ; offset += PROFIT_PAGE_SIZE) {
+    const { data, error } = await supabase()
+      .from("orders")
+      .select(
+        "created_at, total_amount, tip_amount, service_charge_amount, discount_scope, order_items(id, menu_item_id, quantity, total_price, unit_cost, menu_item:menu_items(name), modifiers:order_item_modifiers(extra_price))"
+      )
+      .eq("location_id", locationId)
+      .eq("status", "completed")
+      .gte("created_at", from)
+      .lt("created_at", to)
+      .order("created_at")
+      .order("id")
+      .range(offset, offset + PROFIT_PAGE_SIZE - 1);
+    if (error) throw error;
+    orders.push(...data);
+    if (data.length < PROFIT_PAGE_SIZE) break;
+  }
+  return profitReport(orders, timeZone);
 }

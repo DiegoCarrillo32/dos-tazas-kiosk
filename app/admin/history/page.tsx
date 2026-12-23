@@ -353,12 +353,12 @@ function OrderProfitLines({ order }: { order: Order }) {
   if (!items.some((i) => i.unit_cost != null)) {
     return <p className="text-xs text-expresso/50 text-right">{t("history.costUnknown")}</p>;
   }
-  const { cost, profit, complete } = orderProfit(order);
+  const { cost, profit, uncosted } = orderProfit(order);
   return (
     <>
       <div className="flex justify-between gap-3"><span className="text-expresso/60">{t("history.cost")}</span><span className="text-expresso">{formatMoney(cost, "CRC")}</span></div>
       <div className="flex justify-between gap-3"><span className="text-expresso/60">{t("history.profit")}</span><span className="font-bold text-expresso">{formatMoney(profit, "CRC")}</span></div>
-      {!complete && <p className="text-xs text-amber-700 dark:text-amber-300 text-right">{t("history.profitPartial")}</p>}
+      {uncosted > 0 && <p className="text-xs text-amber-700 dark:text-amber-300 text-right">{t("history.profitPartial", { amount: formatMoney(uncosted, "CRC") })}</p>}
     </>
   );
 }

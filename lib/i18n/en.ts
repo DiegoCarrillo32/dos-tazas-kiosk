@@ -547,6 +547,7 @@ export const en = {
     vacation: "Vacation available",
     vacationDetail: "Earned {earned} · taken {used}",
     daysN: "{n} days",
+    day1: "{n} day",
     otherDaysOff: "Other days off in {year}",
     aguinaldo: "Aguinaldo so far",
     aguinaldoDetail: "Due by December 20, {year}",

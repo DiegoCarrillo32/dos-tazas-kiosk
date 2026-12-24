@@ -12,13 +12,14 @@ import { aguinaldo, vacationBalance, type PayrollEmployee } from "@/lib/payroll"
 import { cn, formatMoney } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { CardListSkeleton } from "../../_components/Skeletons";
-import { CARD, Empty, Field, ICON_BUTTON, useDates } from "./shared";
+import { CARD, Empty, Field, ICON_BUTTON, useDates, useDays } from "./shared";
 
 export function EmployeesTab({ today }: { today: string }) {
   const t = useT();
   const toast = useToast();
   const confirmDialog = useConfirm();
   const { day } = useDates();
+  const days = useDays();
   const { data: employees, isError } = usePayrollEmployees();
   const { data: timeOff } = useTimeOff();
   const { data: runs } = usePayrollRuns();
@@ -75,12 +76,12 @@ export function EmployeesTab({ today }: { today: string }) {
             <div className="grid sm:grid-cols-3 gap-3">
               <Balance
                 label={t("payroll.vacation")}
-                value={t("payroll.daysN", { n: vacation.available })}
+                value={days(vacation.available)}
                 note={t("payroll.vacationDetail", vacation)}
               />
               <Balance
                 label={t("payroll.otherDaysOff", { year })}
-                value={t("payroll.daysN", { n: byType.reduce((s, [, n]) => s + n, 0) })}
+                value={days(byType.reduce((s, [, n]) => s + n, 0))}
                 note={byType.map(([type, n]) => `${t(`payroll.types.${type}`)}: ${n}`).join(" · ")}
               />
               <Balance

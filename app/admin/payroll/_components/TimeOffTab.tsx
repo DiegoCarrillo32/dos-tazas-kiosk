@@ -14,7 +14,7 @@ import { usePagination } from "@/lib/usePagination";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { CardListSkeleton } from "../../_components/Skeletons";
-import { CARD, Empty, Field, ICON_BUTTON, useDates } from "./shared";
+import { CARD, Empty, Field, ICON_BUTTON, useDates, useDays } from "./shared";
 
 const TYPES: TimeOffType[] = ["vacation", "paid_leave", "unpaid_leave", "sick_ccss", "sick_ins"];
 
@@ -23,6 +23,7 @@ export function TimeOffTab({ today }: { today: string }) {
   const toast = useToast();
   const confirmDialog = useConfirm();
   const { range } = useDates();
+  const days = useDays();
   const { data: employees } = usePayrollEmployees();
   const { data: timeOff, isError } = useTimeOff();
   const deleteMut = useDeleteTimeOff();
@@ -53,7 +54,7 @@ export function TimeOffTab({ today }: { today: string }) {
               <div className="min-w-0">
                 <p className="font-medium text-expresso">{names.get(o.employee_id)}</p>
                 <p className="text-sm text-expresso/60 mt-0.5">
-                  {t(`payroll.types.${o.type}`)} · {range(o.start_date, o.end_date)} · {t("payroll.daysN", { n: o.days })}
+                  {t(`payroll.types.${o.type}`)} · {range(o.start_date, o.end_date)} · {days(o.days)}
                 </p>
                 {o.notes && <p className="text-xs text-expresso/60 mt-0.5">{o.notes}</p>}
               </div>

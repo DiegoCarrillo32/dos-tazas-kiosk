@@ -549,6 +549,7 @@ export const es: Translations = {
     vacation: "Vacaciones disponibles",
     vacationDetail: "Acumuló {earned} · tomó {used}",
     daysN: "{n} días",
+    day1: "{n} día",
     otherDaysOff: "Otros días libres en {year}",
     aguinaldo: "Aguinaldo acumulado",
     aguinaldoDetail: "Se paga a más tardar el 20 de diciembre de {year}",

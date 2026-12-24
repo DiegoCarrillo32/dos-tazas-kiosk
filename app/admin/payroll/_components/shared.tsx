@@ -28,6 +28,12 @@ export function useDates() {
   };
 }
 
+/** "1 día" / "4 días" */
+export function useDays() {
+  const t = useT();
+  return (n: number) => t(n === 1 ? "payroll.day1" : "payroll.daysN", { n });
+}
+
 export function Empty({ children, error }: { children: React.ReactNode; error?: boolean }) {
   return (
     <div className={cn(CARD, "p-12 text-center text-sm", error ? "text-destructive" : "text-expresso/60")}>{children}</div>

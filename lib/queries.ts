@@ -1,4 +1,4 @@
-import { createClient, createEphemeralClient } from "@/utils/supabase/client";
+import { createClient } from "@/utils/supabase/client";
 import { profitReport, type CostedOrder, type ProfitReport } from "./costing";
 import type {
   Category,
@@ -1417,50 +1417,6 @@ export async function updateOwnProfile(updates: {
     .update(updates)
     .eq("id", user.id);
   if (error) throw error;
-}
-
-export async function inviteStaffMember(
-  email: string,
-  password: string,
-  firstName: string,
-  lastName: string,
-  role: "admin" | "staff"
-): Promise<void> {
-  // auth.signUp on the admin's own client would replace their session
-  // with the brand-new staff account the moment it succeeds — a
-  // throwaway client with no persisted session (see createEphemeralClient)
-  // keeps this call from ever touching what the admin is logged in as.
-  const { data, error: signUpError } = await createEphemeralClient().auth.signUp({
-    email,
-    password,
-  });
-
-  if (signUpError) throw signUpError;
-  if (!data.user) throw new Error("Failed to create auth user");
-
-  // provision_staff_member (00026) creates the profile + membership in
-  // one transaction, and — unlike the old direct upsert — refuses to
-  // touch an id that already has a profile, so a duplicate email can't
-  // repoint an existing account at this location.
-  const { error: profileError } = await supabase().rpc("provision_staff_member", {
-    p_user_id: data.user.id,
-    p_first_name: firstName,
-    // No SQL default on p_last_name (see 00026) — pass "" rather than
-    // undefined; the RPC's `nullif(p_last_name, '')` turns that into
-    // null, same as an omitted last name always meant here.
-    p_last_name: lastName || "",
-    p_role: role,
-  });
-
-  if (profileError) {
-    // The auth user now exists with no profile row — say so plainly.
-    // Re-inviting does NOT recover it: this project auto-confirms signups,
-    // so a second signUp on the same email fails "User already registered".
-    // The login has to be linked to the location in the database.
-    throw new Error(
-      `The login was created but the staff profile failed to save (${profileError.message}). Don't invite this email again; the account must be finished in the database.`
-    );
-  }
 }
 
 // ─── Shifts & cash drawer ──────────────────────────────────────────

@@ -10,15 +10,14 @@ export function createClient() {
 
 /**
  * A Supabase client that never reads or writes the browser's stored
- * session. Used for exactly one thing: `auth.signUp` when an admin
- * invites a new staff member (see `inviteStaffMember` in lib/queries.ts).
- * Calling `signUp` on the ADMIN's own client would sign the browser in
- * as the brand-new staff account the instant it's created, replacing the
- * admin's session mid-task.
+ * session. Used for exactly one thing: creating the account of an invited
+ * staff member (see `acceptInvitation` in lib/staffInvitations.ts). If the
+ * link is opened on the till, calling `signUp` on the shared client would
+ * sign the till in as the brand-new account, replacing whoever is using it.
  *
  * Deliberately NOT `createBrowserClient`: in the browser that returns one
  * cached singleton regardless of the options passed, so this used to hand
- * back the admin's own client. signUp (auto-confirmed on this project)
+ * back the admin's own client (admins created the accounts then). signUp (auto-confirmed on this project)
  * then signed the admin's browser in as the new staff account, and the
  * follow-up provision_staff_member ran as that account and failed with
  * "Not permitted", leaving a login with no profile. A plain supabase-js

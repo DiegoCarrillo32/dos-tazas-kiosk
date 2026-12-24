@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Shield, ShieldAlert, Trash2, UserPlus, UserCog, Users } from "lucide-react";
+import { Link2, Shield, ShieldAlert, Trash2, UserPlus, UserCog, Users, X } from "lucide-react";
 import type { StaffMember } from "@/lib/types";
+import type { StaffInvitation } from "@/lib/staffInvitations";
 import {
   useStaffProfiles,
   useCurrentProfile,
   useSessionContext,
   useUpdateStaffRole,
   useRemoveStaff,
-  useInviteStaff,
+  useStaffInvitations,
+  useCreateInvitation,
+  useCancelInvitation,
   useAddStaffMemberByEmail,
 } from "@/lib/hooks";
 import { Input } from "@/components/ui/Input";
@@ -21,6 +24,7 @@ import { useToast, useConfirm } from "@/components/ui/Feedback";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { usePagination } from "@/lib/usePagination";
 import { TableSkeleton } from "../_components/Skeletons";
+import { InvitationLinkModal } from "./_components/InvitationLinkModal";
 
 export default function StaffManagement() {
   const t = useT();
@@ -31,7 +35,9 @@ export default function StaffManagement() {
   const { data: session } = useSessionContext();
   const updateRoleMut = useUpdateStaffRole();
   const removeMut = useRemoveStaff();
-  const inviteMut = useInviteStaff();
+  const { data: invitations = [] } = useStaffInvitations();
+  const inviteMut = useCreateInvitation();
+  const cancelInviteMut = useCancelInvitation();
   const addByEmailMut = useAddStaffMemberByEmail();
 
   const activeLocationName =
@@ -39,10 +45,11 @@ export default function StaffManagement() {
 
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [invitePassword, setInvitePassword] = useState("");
   const [inviteFirst, setInviteFirst] = useState("");
   const [inviteLast, setInviteLast] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "staff">("staff");
+
+  const [newLink, setNewLink] = useState<{ name: string; link: string } | null>(null);
 
   const [showAddByEmail, setShowAddByEmail] = useState(false);
   const [addEmail, setAddEmail] = useState("");
@@ -50,31 +57,33 @@ export default function StaffManagement() {
 
   const pg = usePagination(staff);
 
-  const handleInvite = () => {
-    if (!inviteEmail || !invitePassword || !inviteFirst) {
-      toast(t("staff.fieldsRequired"));
-      return;
-    }
-    inviteMut.mutate(
-      {
-        email: inviteEmail,
-        password: invitePassword,
-        firstName: inviteFirst,
-        lastName: inviteLast,
-        role: inviteRole,
+  const createLink = (invite: Parameters<typeof inviteMut.mutate>[0]) => {
+    inviteMut.mutate(invite, {
+      onSuccess: (link) => {
+        setNewLink({ name: invite.firstName, link });
+        setShowInvite(false);
+        setInviteEmail("");
+        setInviteFirst("");
+        setInviteLast("");
+        setInviteRole("staff");
       },
-      {
-        onSuccess: () => {
-          setShowInvite(false);
-          setInviteEmail("");
-          setInvitePassword("");
-          setInviteFirst("");
-          setInviteLast("");
-          setInviteRole("staff");
-        },
-        onError: (err) => toast(t("staff.failedToInvite", { msg: err.message })),
-      }
-    );
+      onError: (err) =>
+        toast(
+          err.message === "account_exists"
+            ? t("staff.accountExists")
+            : t("staff.failedToInvite", { msg: err.message })
+        ),
+    });
+  };
+
+  const handleInvite = (e: React.FormEvent) => {
+    e.preventDefault();
+    createLink({ email: inviteEmail, firstName: inviteFirst, lastName: inviteLast, role: inviteRole });
+  };
+
+  const handleCancelInvitation = async (invitation: StaffInvitation) => {
+    if (!(await confirmDialog(t("staff.confirmCancelInvitation", { name: invitation.first_name })))) return;
+    cancelInviteMut.mutate(invitation.id, { onError: (err) => toast(err.message) });
   };
 
   const handleAddByEmail = () => {
@@ -187,7 +196,7 @@ export default function StaffManagement() {
       {/* Invite Modal */}
       {showInvite && (
         <Modal onClose={() => setShowInvite(false)} title={t("staff.inviteTitle")} size="md">
-          <div className="space-y-5">
+          <form onSubmit={handleInvite} className="space-y-5">
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -204,10 +213,6 @@ export default function StaffManagement() {
                 <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="staff@dostazas.com" />
               </div>
               <div>
-                <Label className="mb-1 block">{t("staff.password")}</Label>
-                <Input type="password" value={invitePassword} onChange={(e) => setInvitePassword(e.target.value)} placeholder={t("staff.passwordPlaceholder")} />
-              </div>
-              <div>
                 <label className="block text-sm font-medium text-expresso/80 mb-1">{t("staff.role")}</label>
                 <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "staff")} className="w-full h-11 px-3 bg-background border border-warm-roast/10 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-coffee-fruit">
                   <option value="staff">{t("settings.roleStaff")}</option>
@@ -216,16 +221,78 @@ export default function StaffManagement() {
               </div>
             </div>
             <Button
-              onClick={handleInvite}
-              disabled={!inviteEmail || !invitePassword || !inviteFirst}
+              type="submit"
+              disabled={!inviteEmail.trim() || !inviteFirst.trim()}
               isLoading={inviteMut.isPending}
               leftIcon={<UserPlus className="w-4 h-4" />}
               className="w-full"
             >
-              {t("staff.createAccount")}
+              {t("staff.createLink")}
             </Button>
-          </div>
+          </form>
         </Modal>
+      )}
+
+      {newLink && (
+        <InvitationLinkModal {...newLink} location={activeLocationName} onClose={() => setNewLink(null)} />
+      )}
+
+      {/* Pending invitations */}
+      {invitations.length > 0 && (
+        <section className="bg-card rounded-2xl border border-warm-roast/10 shadow-sm">
+          <h2 className="px-4 sm:px-6 py-3 sm:py-4 text-sm font-bold text-expresso border-b border-warm-roast/10">
+            {t("staff.pending")}
+          </h2>
+          <ul className="divide-y divide-warm-roast/10">
+            {invitations.map((invitation) => (
+              <li
+                key={invitation.id}
+                className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-expresso">
+                    {invitation.first_name} {invitation.last_name ?? ""}
+                    <span className="ml-2 font-normal text-expresso/60">
+                      {invitation.role === "admin" ? t("settings.roleAdmin") : t("settings.roleStaff")}
+                    </span>
+                  </p>
+                  <p className="text-xs text-expresso/60 break-words">
+                    {invitation.email} ·{" "}
+                    {new Date(invitation.expires_at) > new Date()
+                      ? t("staff.expires", { date: new Date(invitation.expires_at).toLocaleDateString() })
+                      : t("staff.expired")}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="secondary"
+                    leftIcon={<Link2 className="w-4 h-4" />}
+                    disabled={inviteMut.isPending}
+                    onClick={() =>
+                      createLink({
+                        email: invitation.email,
+                        firstName: invitation.first_name,
+                        lastName: invitation.last_name ?? "",
+                        role: invitation.role,
+                      })
+                    }
+                  >
+                    {t("staff.newLink")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("staff.cancelInvitation")}
+                    disabled={cancelInviteMut.isPending}
+                    onClick={() => handleCancelInvitation(invitation)}
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* Staff Table */}

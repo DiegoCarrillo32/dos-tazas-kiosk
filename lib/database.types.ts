@@ -928,6 +928,73 @@ export type Database = {
           },
         ]
       }
+      staff_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          created_by: string | null
+          email: string
+          expires_at: string
+          first_name: string
+          id: string
+          last_name: string | null
+          location_id: string
+          role: string
+          token_hash: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          email: string
+          expires_at?: string
+          first_name: string
+          id?: string
+          last_name?: string | null
+          location_id: string
+          role: string
+          token_hash: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          expires_at?: string
+          first_name?: string
+          id?: string
+          last_name?: string | null
+          location_id?: string
+          role?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_invitations_accepted_by_fkey"
+            columns: ["accepted_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_invitations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_invitations_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tables: {
         Row: {
           created_at: string
@@ -1049,6 +1116,7 @@ export type Database = {
         Args: { p_order_id: string }
         Returns: undefined
       }
+      accept_staff_invitation: { Args: { p_token: string }; Returns: undefined }
       add_member_by_email: {
         Args: { p_email: string; p_role: string }
         Returns: undefined
@@ -1138,6 +1206,15 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_admin_at: { Args: { p_location_id: string }; Returns: boolean }
       is_member_of: { Args: { p_location_id: string }; Returns: boolean }
+      create_staff_invitation: {
+        Args: {
+          p_email: string
+          p_first_name: string
+          p_last_name: string
+          p_role: string
+        }
+        Returns: string
+      }
       delete_menu_item: {
         Args: { p_item_id: string }
         Returns: string
@@ -1154,6 +1231,7 @@ export type Database = {
         Args: { p_item_id: string }
         Returns: undefined
       }
+      get_staff_invitation: { Args: { p_token: string }; Returns: Json }
       next_order_number: {
         Args: { p_at?: string; p_location_id: string }
         Returns: number

@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, defaultShouldDehydrateQuery } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { useState } from "react";
@@ -52,6 +52,11 @@ export default function QueryProvider({
       persistOptions={{
         persister,
         maxAge: ONE_DAY,
+        // Salaries stay in memory: localStorage on the till's tablet would
+        // keep them readable after the payroll section locks itself.
+        dehydrateOptions: {
+          shouldDehydrateQuery: (q) => q.queryKey[0] !== "payroll" && defaultShouldDehydrateQuery(q),
+        },
         // Bump this whenever a persisted query's return SHAPE changes (not
         // just its data). Without a buster, a kiosk that was open before a
         // deploy rehydrates yesterday's cached payload under today's query

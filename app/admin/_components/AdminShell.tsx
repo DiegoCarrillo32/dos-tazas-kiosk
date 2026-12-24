@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, HandCoins } from "lucide-react";
+import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, HandCoins, Banknote } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
@@ -23,6 +23,7 @@ type NavKey =
   | "admin.ingredients"
   | "admin.recipes"
   | "admin.staff"
+  | "admin.payroll"
   | "admin.cash"
   | "admin.transactionHistory"
   | "admin.financialReports"
@@ -39,6 +40,7 @@ const NAV_ITEMS: { href: string; labelKey: NavKey; icon: React.ElementType }[] =
   { href: "/admin/ingredients", labelKey: "admin.ingredients", icon: Carrot },
   { href: "/admin/recipes", labelKey: "admin.recipes", icon: ChefHat },
   { href: "/admin/staff", labelKey: "admin.staff", icon: UsersRound },
+  { href: "/admin/payroll", labelKey: "admin.payroll", icon: Banknote },
   { href: "/admin/cash", labelKey: "admin.cash", icon: Wallet },
   { href: "/admin/history", labelKey: "admin.transactionHistory", icon: History },
   { href: "/admin/reports", labelKey: "admin.financialReports", icon: FileText },

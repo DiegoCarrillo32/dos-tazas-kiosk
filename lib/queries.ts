@@ -545,10 +545,17 @@ export function cartItemsToRpcItems(cartItems: CartItem[]): RpcItem[] {
 
 export async function createOrder(
   cartItems: CartItem[],
-  tableId?: string | null,
-  serviceType?: ServiceType
+  tableId: string | null | undefined,
+  serviceType: ServiceType | undefined,
+  /**
+   * Idempotency key, picked by the caller BEFORE the first attempt. If the
+   * answer is lost on the way back, queueing the cart under this same key
+   * finds this order instead of creating a second one (00039).
+   */
+  clientUuid: string
 ): Promise<string> {
-  const { data, error } = await supabase().rpc("create_order", {
+  const { data, error } = await supabase().rpc("create_order_once", {
+    p_client_uuid: clientUuid,
     items: cartItemsToRpcItems(cartItems),
     // A table always implies table service server-side, so this only
     // carries the case a table id cannot express: table service with no
@@ -609,6 +616,8 @@ export async function fetchParkedOrders(): Promise<Order[]> {
 }
 
 export async function completeOrder(params: {
+  /** Idempotency key of this payment — see createOrder's `clientUuid`. */
+  clientUuid: string;
   orderId: string;
   paymentMethod: PaymentMethod;
   paymentReference: string | null;
@@ -636,7 +645,8 @@ export async function completeOrder(params: {
   // completed. The discount goes over as type + raw value, never as a
   // finished amount — the server derives the figure and refuses one
   // without a reason.
-  const { error } = await supabase().rpc("complete_order", {
+  const { error } = await supabase().rpc("complete_order_once", {
+    p_client_uuid: params.clientUuid,
     p_order_id: params.orderId,
     p_payment_method: params.paymentMethod,
     // See createOrder's comment above — these RPC args are `default null`
@@ -750,9 +760,9 @@ export async function syncOfflineOrder(params: {
 
 /**
  * Replay a payment for an order that was created ONLINE but paid during an
- * outage (`sync_offline_payment`). Idempotency reuses `orders.client_uuid`
- * — null on an online-created order, so setting it here is free. If a
- * second device already paid the same order offline, this returns a
+ * outage (`sync_offline_payment`). Idempotency lives in
+ * `orders.payment_client_uuid`, so a payment that already landed online
+ * under the same key (complete_order_once) replays cleanly. If a second device already paid the same order offline, this returns a
  * `conflict: "already_paid"` response rather than double-charging or
  * raising — see the migration header for why that's loud, not silent.
  */
@@ -1035,12 +1045,21 @@ export async function exportOrdersCSV(
   startDate: string,
   endDate: string
 ): Promise<string> {
-  const { data, error } = await supabase().rpc("orders_for_export", {
-    p_start: startDate,
-    p_end: endDate,
-  });
-  if (error) throw error;
-  const rows = (data ?? []) as ExportRow[];
+  // PostgREST caps every response at 1000 rows without saying so, which
+  // would silently drop the end of a long period — page until a short one.
+  const PAGE = 1000;
+  const rows: ExportRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase()
+      .rpc("orders_for_export", { p_start: startDate, p_end: endDate })
+      .order("local_time")
+      .order("order_id")
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    const page = (data ?? []) as ExportRow[];
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
 
   const header = [
     "Order #",

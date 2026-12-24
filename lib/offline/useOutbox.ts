@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { discardLocalEntry, listOutboxEntries, subscribeOutbox } from "./outbox";
+import { discardLocalEntry, dismissConflict, listOutboxEntries, subscribeOutbox } from "./outbox";
 import { kick, retryAll, retryEntry } from "./sync";
 import type { OutboxEntry } from "./types";
 
@@ -27,6 +27,7 @@ export function useOutbox() {
     retryEntry,
     retryAll,
     discardLocalEntry,
+    dismissConflict,
     kick,
   };
 }

@@ -6,6 +6,8 @@ import { useOutbox } from "@/lib/offline/useOutbox";
 import type { OutboxEntry } from "@/lib/offline/types";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { cn, formatMoney } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/Feedback";
+import { isConflict } from "@/lib/offline/outbox";
 import { RefreshCw } from "lucide-react";
 
 /**
@@ -16,7 +18,7 @@ import { RefreshCw } from "lucide-react";
  */
 export function SyncQueueDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { entries, retryEntry, retryAll, kick } = useOutbox();
+  const { entries, retryEntry, retryAll, dismissConflict, kick } = useOutbox();
 
   // Newest first — staff scanning the panel care most about what just
   // happened, not the oldest thing still stuck in backoff.
@@ -50,7 +52,9 @@ export function SyncQueueDialog({ onClose }: { onClose: () => void }) {
         {sorted.length === 0 ? (
           <p className="text-sm text-expresso/60 text-center py-6">{t("offline.queueEmpty")}</p>
         ) : (
-          sorted.map((entry) => <QueueRow key={entry.id} entry={entry} onRetry={retryEntry} />)
+          sorted.map((entry) => (
+            <QueueRow key={entry.id} entry={entry} onRetry={retryEntry} onDismiss={dismissConflict} />
+          ))
         )}
       </div>
     </Modal>
@@ -60,11 +64,14 @@ export function SyncQueueDialog({ onClose }: { onClose: () => void }) {
 function QueueRow({
   entry,
   onRetry,
+  onDismiss,
 }: {
   entry: OutboxEntry;
   onRetry: (id: string) => void;
+  onDismiss: (id: string) => Promise<boolean>;
 }) {
   const t = useT();
+  const confirmDialog = useConfirm();
   const { snapshot } = entry;
 
   // A location mismatch (Phase 4) isn't a real failure needing
@@ -72,6 +79,21 @@ function QueueRow({
   // right now," resolved by switching back, so it gets its own label and
   // a neutral color instead of the red "something's wrong" treatment.
   const isLocationMismatch = entry.status === "failed" && entry.lastErrorCode === "location_mismatch";
+
+  // Retrying can never clear one of these: the order is already settled on
+  // the server. A person has to check it and say so.
+  const conflict = isConflict(entry);
+  const conflictText = !conflict
+    ? null
+    : entry.lastErrorCode === "conflict_already_paid"
+      ? t("offline.conflictAlreadyPaid")
+      : t("offline.conflictVoided");
+
+  const handleDismiss = async () => {
+    if (await confirmDialog(t("offline.confirmDismissConflict", {
+      total: formatMoney(snapshot.totalAmount, snapshot.currency),
+    }))) await onDismiss(entry.id);
+  };
 
   const stateLabel = isLocationMismatch
     ? t("offline.stateLocationMismatch")
@@ -124,6 +146,8 @@ function QueueRow({
         <div className="space-y-2 pt-1">
           {isLocationMismatch ? (
             <p className="text-xs text-expresso/60">{t("offline.switchToSend")}</p>
+          ) : conflictText ? (
+            <p className="text-xs text-red-700 dark:text-red-400">{conflictText}</p>
           ) : (
             entry.lastError && (
               <p className="text-xs text-red-700 dark:text-red-400">
@@ -131,9 +155,15 @@ function QueueRow({
               </p>
             )
           )}
-          <Button size="sm" variant="secondary" onClick={() => onRetry(entry.id)}>
-            {t("offline.retry")}
-          </Button>
+          {conflict ? (
+            <Button size="sm" variant="secondary" onClick={handleDismiss}>
+              {t("offline.dismissConflict")}
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" onClick={() => onRetry(entry.id)}>
+              {t("offline.retry")}
+            </Button>
+          )}
         </div>
       )}
     </div>

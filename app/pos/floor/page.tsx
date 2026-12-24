@@ -221,20 +221,30 @@ export default function FloorView() {
   const {
     data: categories = [],
     isLoading: catsLoading,
-    isError: catsError,
+    isLoadingError: catsError,
     refetch: refetchCategories,
   } = useCategories();
   const {
     data: menuItems = [],
     isLoading: itemsLoading,
-    isError: itemsError,
+    isLoadingError: itemsError,
     refetch: refetchMenuItems,
   } = useMenuItems();
   const { data: tables = [] } = useTables();
-  const { data: parkedOrders = [] } = useParkedOrders();
+  const { data: parkedOrders = [], refetch: refetchParkedOrders } = useParkedOrders();
   const { data: settings } = useLocationSettings();
-  const { data: allModifiers = [] } = useAllModifiers();
-  const { data: modifierMap = {} } = useMenuItemModifierMap();
+  const {
+    data: allModifiers = [],
+    isLoading: modsLoading,
+    isLoadingError: modsError,
+    refetch: refetchModifiers,
+  } = useAllModifiers();
+  const {
+    data: modifierMap = {},
+    isLoading: modMapLoading,
+    isLoadingError: modMapError,
+    refetch: refetchModifierMap,
+  } = useMenuItemModifierMap();
   const currency = settings?.currency ?? "CRC";
 
   // Resolve each product's modifiers from cache so taps are instant (no fetch).
@@ -326,8 +336,12 @@ export default function FloorView() {
   const [editingCartId, setEditingCartId] = useState<string | null>(null);
   const editingLine = editingCartId ? orderItems.find((i) => i.cartId === editingCartId) ?? null : null;
 
-  const isLoading = catsLoading || itemsLoading;
-  const loadFailed = catsError || itemsError;
+  // Modifiers count as part of the menu: without them a tap adds the product
+  // straight to the cart, skipping its required choices and their extras.
+  const isLoading = catsLoading || itemsLoading || modsLoading || modMapLoading;
+  // isLoadingError, not isError: a background refresh that fails while the
+  // saved menu is on screen must not take the menu away mid-shift.
+  const loadFailed = catsError || itemsError || modsError || modMapError;
 
   const effectiveCategory = activeCategory ?? categories[0]?.id ?? null;
 
@@ -451,7 +465,7 @@ export default function FloorView() {
     clearFloorCart();
   };
 
-  const queueCart = async () => {
+  const queueCart = async (clientUuid?: string) => {
     setIsQueueing(true);
     try {
       const entry = await enqueuePark(
@@ -462,7 +476,8 @@ export default function FloorView() {
           serviceType,
           currency,
         },
-        shift?.shift_id ?? null
+        shift?.shift_id ?? null,
+        clientUuid
       );
       finishSend();
       toast(t("floor.orderQueued", { ref: entry.offlineRef }), "success");
@@ -497,7 +512,16 @@ export default function FloorView() {
               "success"
             );
           },
-          onError: () => toast(t("floor.failedToAddToTab")),
+          onError: (err) => {
+            // The items may have landed with only the answer lost, and
+            // adding them again would charge them twice — so say it.
+            if (isNetworkError(err)) {
+              void refetchParkedOrders();
+              toast(t("floor.addToTabUnknown", { name: selectedTableName }));
+            } else {
+              toast(t("floor.failedToAddToTab"));
+            }
+          },
         }
       );
       return;
@@ -508,10 +532,16 @@ export default function FloorView() {
       return;
     }
 
-    createOrderMut.mutate(
-      { cartItems: orderItems, tableId: selectedTableId, serviceType },
-      {
-        onSuccess: async (orderId) => {
+    // Picked before the first attempt: if the order lands but its answer is
+    // lost, the queued copy carries the same key and finds that order.
+    const clientUuid = crypto.randomUUID();
+    // mutateAsync, not mutate callbacks: those are dropped if the cashier
+    // moves to the Counter before the answer, leaving a cart that was already
+    // sent waiting to be sent again.
+    createOrderMut
+      .mutateAsync({ cartItems: orderItems, tableId: selectedTableId, serviceType, clientUuid })
+      .then(
+        async (orderId) => {
           finishSend();
           // The order number is what the cashier actually tells the
           // customer, but create_order returns only the uuid. Look it up
@@ -530,18 +560,17 @@ export default function FloorView() {
             "success"
           );
         },
-        onError: (err) => {
+        (err) => {
           // navigator.onLine said "online" but the request itself
           // couldn't reach Supabase (flaky wifi, captive portal) — queue
           // it rather than showing an error and losing the cart.
           if (isNetworkError(err)) {
-            void queueCart();
+            void queueCart(clientUuid);
           } else {
             toast(t("floor.failedToSendOrder"));
           }
-        },
-      }
-    );
+        }
+      );
   };
 
   if (isLoading) {
@@ -564,6 +593,8 @@ export default function FloorView() {
           onClick={() => {
             void refetchCategories();
             void refetchMenuItems();
+            void refetchModifiers();
+            void refetchModifierMap();
           }}
         >
           {t("floor.retry")}

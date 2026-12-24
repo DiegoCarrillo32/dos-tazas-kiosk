@@ -9,11 +9,29 @@ import type { OfflinePaymentPayload, OutboxEntry } from "./types";
 // to "apply the callback to a fixture entry" exercises exactly that.
 // vitest hoists vi.mock calls above the imports below, so this runs first.
 const updateOutboxEntryMock = vi.fn();
+const getOutboxEntryMock = vi.fn();
+const deleteOutboxEntryMock = vi.fn();
+const putOutboxEntryMock = vi.fn();
 vi.mock("./db", () => ({
+  getOutboxEntry: (id: string) => getOutboxEntryMock(id),
+  deleteOutboxEntry: (id: string) => deleteOutboxEntryMock(id),
+  putOutboxEntry: (e: unknown) => putOutboxEntryMock(e),
+  nextSeq: async () => 1,
+  getDeviceId: async () => "device-1",
+  readMeta: async () => "location-1",
+  writeMeta: async () => {},
+  getAllOutboxEntries: async () => [],
   updateOutboxEntry: (id: string, mutate: (e: unknown) => unknown) => updateOutboxEntryMock(id, mutate),
 }));
 
-const { attachPayment, offlineRefFor } = await import("./outbox");
+const {
+  attachPayment,
+  discardLocalEntry,
+  dismissConflict,
+  enqueuePark,
+  enqueuePaymentForServerOrder,
+  offlineRefFor,
+} = await import("./outbox");
 
 function makeEntry(overrides: Partial<OutboxEntry> = {}): OutboxEntry {
   return {
@@ -129,4 +147,53 @@ describe("attachPayment", () => {
       expect(result).toBeNull();
     }
   );
+});
+
+// The key has to survive the hand-off from the online attempt to the queue:
+// it is the only thing that lets the server see both as one sale.
+describe("queueing after an online attempt", () => {
+  it("keeps the key of the attempt and the price of each line", async () => {
+    const cartItems = [
+      {
+        cartId: "c1",
+        menuItem: { id: "m1", name: "Latte", price: 1500 },
+        quantity: 2,
+        selectedModifiers: [{ modifier: { id: "x" }, option: { id: "o1", name: "Grande", extra_price: 500 } }],
+      },
+    ] as unknown as Parameters<typeof enqueuePark>[0]["cartItems"];
+    const entry = await enqueuePark(
+      { cartItems, tableId: null, tableName: null, serviceType: "takeaway", currency: "CRC" },
+      null,
+      "key-1"
+    );
+    expect(entry.id).toBe("key-1");
+    expect(entry.snapshot.lines[0].total).toBe(4000);
+    expect(entry.snapshot.totalAmount).toBe(4000);
+  });
+
+  it("keeps the key of the payment, and mints one when there was no attempt", async () => {
+    const snapshot = makeEntry().snapshot;
+    const retried = await enqueuePaymentForServerOrder("o1", payment, clientCharge, snapshot, null, "key-2");
+    const fresh = await enqueuePaymentForServerOrder("o1", payment, clientCharge, snapshot, null);
+    expect(retried.id).toBe("key-2");
+    expect(fresh.id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
+
+// Both of these delete a queued sale, so what they refuse matters more
+// than what they allow.
+describe("removing an entry from the queue", () => {
+  it.each([
+    ["dismisses a payment conflict", dismissConflict, { kind: "pay_order", status: "failed", lastErrorCode: "conflict_already_paid" }, true],
+    ["keeps a payment that failed for another reason", dismissConflict, { kind: "pay_order", status: "failed", lastErrorCode: "P0001" }, false],
+    ["keeps a payment still waiting", dismissConflict, { kind: "pay_order", status: "pending" }, false],
+    ["discards an unpaid order that was refused", discardLocalEntry, { kind: "create_order", status: "failed" }, true],
+    ["never discards a paid order", discardLocalEntry, { kind: "create_and_pay", status: "failed" }, false],
+    ["never discards an order on its way", discardLocalEntry, { kind: "create_order", status: "inflight" }, false],
+  ] as const)("%s", async (_name, remove, overrides, expected) => {
+    deleteOutboxEntryMock.mockReset();
+    getOutboxEntryMock.mockResolvedValue(makeEntry(overrides as Partial<OutboxEntry>));
+    expect(await remove("entry-1")).toBe(expected);
+    expect(deleteOutboxEntryMock.mock.calls.length).toBe(expected ? 1 : 0);
+  });
 });

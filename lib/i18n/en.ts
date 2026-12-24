@@ -64,6 +64,7 @@ export const en = {
     addToOrder: "Add to Order",
     selectOptionAlert: "Please select an option for \"{name}\"",
     failedToAddToTab: "Failed to add to tab. Please try again.",
+    addToTabUnknown: "The connection dropped. Check {name}'s tab before adding again: the items may already be there.",
     failedToSendOrder: "Failed to send order. Please try again.",
     appendNeedsConnection: "Adding to an open tab needs a connection. Try again once the signal returns.",
     searchPlaceholder: "Search the menu…",
@@ -222,6 +223,9 @@ export const en = {
     markSoldOut: "Mark sold out (86)",
     markAvailable: "Mark available",
     failedToSave: "Failed to save.",
+    modifiersNotSaved: "The product was saved, but its modifiers weren't. Open it and add them again.",
+    modifiersLoading: "Loading modifiers…",
+    modifiersLoadFailed: "Couldn't load the modifiers. They stay as they were.",
     deleteConfirm: "Delete \"{name}\"? If it has ever been sold it is archived instead, so past receipts keep its name.",
     failedCategory: "Failed to save category.",
     renameCategory: "Rename category",
@@ -716,6 +720,10 @@ export const en = {
     cannotLogoutPending: "Can't log out: {n} order(s) haven't been sent yet. Wait for them to send, or tell a manager.",
     viewReceipt: "View receipt",
     lastError: "Last error",
+    conflictAlreadyPaid: "This order was already paid. Check History to see if the customer paid twice.",
+    conflictVoided: "This order was voided before the payment arrived. If you took the money, ring the sale up again.",
+    dismissConflict: "I've checked it",
+    confirmDismissConflict: "Remove this {total} payment from the queue? It won't be recorded again.",
   },
 };
 

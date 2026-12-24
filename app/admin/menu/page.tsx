@@ -81,7 +81,10 @@ export default function MenuManagement() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<MenuItemForm>(emptyForm);
-  const { data: existingModifierLinks } = useMenuItemModifierLinks(editingId);
+  // The stock the form opened with, to tell "the admin changed it" apart
+  // from "sales moved it while the form was open".
+  const [openedStock, setOpenedStock] = useState("");
+  const { data: existingModifierLinks, isError: linksFailed } = useMenuItemModifierLinks(editingId);
 
   // The item's saved modifiers arrive asynchronously, so rather than copying
   // them into state from an effect (which renders the form once with a stale
@@ -90,6 +93,9 @@ export default function MenuManagement() {
   const [modifierOverride, setModifierOverride] = useState<string[] | null>(null);
   const selectedModifierIds =
     modifierOverride ?? (editingId ? existingModifierLinks ?? [] : []);
+  // Until they arrive there is nothing to toggle against: starting from an
+  // empty list would save the product without the modifiers it already has.
+  const modifiersReady = !editingId || existingModifierLinks !== undefined;
 
   const toggleModifier = (modId: string) =>
     setModifierOverride(
@@ -135,6 +141,7 @@ export default function MenuManagement() {
   const openEditForm = (item: MenuItem) => {
     setEditingId(item.id);
     setModifierOverride(null);
+    setOpenedStock(String(item.available_quantity));
     setForm({
       name: item.name,
       description: item.description ?? "",
@@ -154,8 +161,11 @@ export default function MenuManagement() {
       toast(t("menu.nameRequired"));
       return;
     }
-    const saveModifiers = (itemId: string) =>
-      setModifiersMut.mutateAsync({ menuItemId: itemId, modifierIds: selectedModifierIds });
+    // Untouched modifiers are not written back at all.
+    const saveModifiers = async (itemId: string) => {
+      if (modifierOverride === null) return;
+      await setModifiersMut.mutateAsync({ menuItemId: itemId, modifierIds: modifierOverride });
+    };
 
     if (editingId) {
       updateItemMut.mutate(
@@ -165,7 +175,11 @@ export default function MenuManagement() {
             name: form.name,
             description: form.description || null,
             price: parseFloat(form.price),
-            available_quantity: parseInt(form.available_quantity) || 0,
+            // Only when edited: sending back the figure from when the form
+            // opened would undo every sale made since.
+            ...(form.available_quantity !== openedStock && {
+              available_quantity: parseInt(form.available_quantity) || 0,
+            }),
             category_id: form.category_id || null,
             is_active: form.is_active,
             track_inventory: form.track_inventory,
@@ -175,8 +189,12 @@ export default function MenuManagement() {
         },
         {
           onSuccess: async () => {
-            await saveModifiers(editingId);
-            setShowForm(false);
+            try {
+              await saveModifiers(editingId);
+              setShowForm(false);
+            } catch {
+              toast(t("menu.failedToSave"));
+            }
           },
           onError: () => toast(t("menu.failedToSave")),
         }
@@ -198,8 +216,14 @@ export default function MenuManagement() {
         },
         {
           onSuccess: async (newItem) => {
-            if (newItem?.id) await saveModifiers(newItem.id);
+            // The product exists by now, so close either way — leaving the
+            // form open would invite creating it a second time.
             setShowForm(false);
+            try {
+              if (newItem?.id) await saveModifiers(newItem.id);
+            } catch {
+              toast(t("menu.modifiersNotSaved"));
+            }
           },
           onError: () => toast(t("menu.failedToSave")),
         }
@@ -438,6 +462,10 @@ export default function MenuManagement() {
                 <Label className="mb-1 block">{t("menu.modifiers")}</Label>
                 {allModifiers.length === 0 ? (
                   <p className="text-xs text-expresso/40">{t("menu.noModifiersAvailable")}</p>
+                ) : !modifiersReady ? (
+                  <p className="text-xs text-expresso/60">
+                    {linksFailed ? t("menu.modifiersLoadFailed") : t("menu.modifiersLoading")}
+                  </p>
                 ) : (
                   <div className="flex flex-wrap gap-2 mt-1">
                     {allModifiers.map((mod) => {

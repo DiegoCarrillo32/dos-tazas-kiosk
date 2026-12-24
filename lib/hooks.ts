@@ -274,7 +274,8 @@ export function useCreateOrder() {
       cartItems: CartItem[];
       tableId?: string | null;
       serviceType?: ServiceType;
-    }) => createOrder(params.cartItems, params.tableId, params.serviceType),
+      clientUuid: string;
+    }) => createOrder(params.cartItems, params.tableId, params.serviceType, params.clientUuid),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.parkedOrders });
     },
@@ -296,6 +297,7 @@ export function useCompleteOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: {
+      clientUuid: string;
       orderId: string;
       paymentMethod: PaymentMethod;
       paymentReference: string | null;

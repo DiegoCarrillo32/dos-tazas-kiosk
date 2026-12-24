@@ -123,11 +123,12 @@ export default function CounterView() {
   // A discount can be aimed at named lines — a redeemed loyalty club
   // coffee comes off that drink, not off the whole tab, so the IVA on
   // everything else stays where it is. An order that hasn't reached the
-  // server yet has no line ids to aim at (and its local projection
-  // carries no per-line prices), so the picker is unavailable there and
-  // the scope falls back to the whole order.
+  // server yet has no line ids to aim at, so the picker is unavailable
+  // there and the scope falls back to the whole order. Losing the
+  // connection must NOT do that: a 100% off one coffee would turn into
+  // 100% off the tab (see buildOfflinePayment).
   const orderLines = currentSelected?.order_items ?? [];
-  const itemPickerDisabled = conn === "offline" || !!currentSelected?.__local;
+  const itemPickerDisabled = !!currentSelected?.__local;
   const scope = itemPickerDisabled ? "order" : checkout.discountScope;
   const base =
     scope === "items"
@@ -206,10 +207,14 @@ export default function CounterView() {
       customer_email: checkout.needsInvoice ? checkout.invoiceEmail : null,
       // Send what was keyed, not the computed figure — the same reasoning
       // as the online path below: the server derives the amount itself.
-      discount_type: discountAmount > 0 ? checkout.discountType : null,
+      // Except on named lines: the offline payment has no way to carry
+      // them, so it goes over as the amount those lines came to.
+      discount_type: discountAmount > 0 ? (scope === "items" ? "amount" : checkout.discountType) : null,
       discount_value:
         discountAmount > 0
-          ? checkout.discountType === "percent"
+          ? scope === "items"
+            ? discountAmount
+            : checkout.discountType === "percent"
             ? Math.min(discountInput, 100)
             : discountInput
           : 0,
@@ -231,6 +236,7 @@ export default function CounterView() {
         name: i.menu_item?.name ?? "Item",
         quantity: i.quantity,
         modifiers: (i.modifiers ?? []).map((m) => m.name),
+        total: Number(i.total_price),
       })),
       totalAmount: Number(order.total_amount),
       currency,
@@ -244,7 +250,7 @@ export default function CounterView() {
    * order whose online attempt just failed on a network error. Each used
    * to hand-roll this same build-payment/queue/reset sequence.
    */
-  async function queueOfflinePayment(order: QueueOrder, completed: Order) {
+  async function queueOfflinePayment(order: QueueOrder, completed: Order, clientUuid?: string) {
     const payment = buildOfflinePayment();
     const clientCharge = toClientCharge(math, checkout.paymentMethod === "cash" ? tenderedAmount : null);
     setIsQueueingPayment(true);
@@ -263,7 +269,7 @@ export default function CounterView() {
       }
 
       const snapshot = buildSnapshotFromOrder(order);
-      const entry = await enqueuePaymentForServerOrder(order.id, payment, clientCharge, snapshot, shift?.shift_id ?? null);
+      const entry = await enqueuePaymentForServerOrder(order.id, payment, clientCharge, snapshot, shift?.shift_id ?? null, clientUuid);
       checkout.resetAll();
       setSelectedOrder(null);
       setReceiptOrder(completed);
@@ -349,8 +355,13 @@ export default function CounterView() {
       return;
     }
 
-    completeOrderMut.mutate(
-      {
+    // Picked before the first attempt, so a payment that landed with its
+    // answer lost is recognised when the queue sends it again. mutateAsync
+    // because mutate's callbacks are dropped if the cashier leaves the page.
+    const clientUuid = crypto.randomUUID();
+    completeOrderMut
+      .mutateAsync({
+        clientUuid,
         orderId: currentSelected.id,
         paymentMethod: checkout.paymentMethod,
         paymentReference: checkout.paymentMethod === "sinpe" ? checkout.sinpeRef : null,
@@ -381,25 +392,24 @@ export default function CounterView() {
         // it holds the discount arithmetic.
         waiveServiceCharge: checkout.waiveService,
         serviceType: checkout.serviceType,
-      },
-      {
-        onSuccess: () => {
+      })
+      .then(
+        () => {
           checkout.resetAll();
           setSelectedOrder(null);
           setReceiptOrder(completed);
           setReceiptProvisional(null);
         },
-        onError: (err: unknown) => {
+        (err: unknown) => {
           // navigator.onLine said "online" but the request itself couldn't
           // reach Supabase — queue the payment instead of losing it.
           if (isNetworkError(err)) {
-            void queueOfflinePayment(currentSelected, completed);
+            void queueOfflinePayment(currentSelected, completed, clientUuid);
             return;
           }
           toast(err instanceof Error ? err.message : t("counter.alertFailedComplete"));
-        },
-      }
-    );
+        }
+      );
   };
 
   const handleVoidOrder = async () => {

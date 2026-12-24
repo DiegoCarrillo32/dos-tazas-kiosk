@@ -18,8 +18,8 @@ function projectEntryToOrder(e: OutboxEntry): QueueOrder {
     order_id: `local:${e.id}`,
     menu_item_id: "",
     quantity: line.quantity,
-    unit_price: 0,
-    total_price: 0,
+    unit_price: line.total != null ? line.total / line.quantity : 0,
+    total_price: line.total ?? 0,
     tax_amount: 0,
     notes: null,
     unit_cost: null,
@@ -64,6 +64,7 @@ function projectEntryToOrder(e: OutboxEntry): QueueOrder {
     // writes the real row — see lib/database.types.ts's Order derivation,
     // where these became required-but-nullable rather than optional.
     client_uuid: e.id,
+    payment_client_uuid: null,
     device_id: e.deviceId,
     offline_ref: e.offlineRef,
     occurred_at: e.occurredAtIso,
@@ -109,8 +110,11 @@ export function useMergedParkedOrders() {
   // A projection disappears the instant its entry is `done` — the real
   // server row is already at that point (the RPC awaits the commit before
   // returning), so there's no window where neither is visible.
+  // One whose online attempt DID land (only the answer was lost) is already
+  // in serverOrders under the same key — showing both invites charging both.
+  const serverKeys = new Set(serverOrders.map((o) => o.client_uuid));
   const localOrders: QueueOrder[] = entries
-    .filter((e) => e.kind === "create_order" && e.status !== "done")
+    .filter((e) => e.kind === "create_order" && e.status !== "done" && !serverKeys.has(e.id))
     .map(projectEntryToOrder);
 
   const orders: QueueOrder[] = [

@@ -662,6 +662,7 @@ export type Database = {
           occurred_at: string | null
           offline_ref: string | null
           order_number: number | null
+          payment_client_uuid: string | null
           payment_method: string | null
           payment_reference: string | null
           refund_shift_id: string | null
@@ -704,6 +705,7 @@ export type Database = {
           occurred_at?: string | null
           offline_ref?: string | null
           order_number?: number | null
+          payment_client_uuid?: string | null
           payment_method?: string | null
           payment_reference?: string | null
           refund_shift_id?: string | null
@@ -746,6 +748,7 @@ export type Database = {
           occurred_at?: string | null
           offline_ref?: string | null
           order_number?: number | null
+          payment_client_uuid?: string | null
           payment_method?: string | null
           payment_reference?: string | null
           refund_shift_id?: string | null
@@ -1084,12 +1087,41 @@ export type Database = {
         }
         Returns: undefined
       }
+      complete_order_once: {
+        Args: {
+          p_amount_tendered?: number
+          p_client_uuid: string
+          p_customer_email?: string
+          p_customer_id?: string
+          p_customer_name?: string
+          p_discount_items?: Json
+          p_discount_reason?: string
+          p_discount_type?: string
+          p_discount_value?: number
+          p_order_id: string
+          p_payment_method: string
+          p_payment_reference?: string
+          p_service_type?: string
+          p_tip_amount?: number
+          p_waive_service?: boolean
+        }
+        Returns: undefined
+      }
       create_location: {
         Args: { p_address?: string; p_copy_menu_from?: string; p_name: string }
         Returns: string
       }
       create_order: {
         Args: { items: Json; p_service_type?: string; p_table_id?: string }
+        Returns: string
+      }
+      create_order_once: {
+        Args: {
+          items: Json
+          p_client_uuid: string
+          p_service_type?: string
+          p_table_id?: string
+        }
         Returns: string
       }
       current_shift_id: { Args: never; Returns: string }

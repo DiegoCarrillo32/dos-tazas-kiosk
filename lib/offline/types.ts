@@ -52,7 +52,8 @@ export type OfflineOrderSnapshot = {
   tableName: string | null;
   serviceType: ServiceType;
   itemCount: number;
-  lines: { name: string; quantity: number; modifiers: string[]; notes?: string }[];
+  /** `total` is the line's price, extras included; absent on entries queued before it existed. */
+  lines: { name: string; quantity: number; modifiers: string[]; notes?: string; total?: number }[];
   totalAmount: number;
   currency: string;
 };

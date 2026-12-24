@@ -87,16 +87,17 @@ export async function getActiveLocationId(): Promise<string | null> {
 }
 
 function buildSnapshot(input: EnqueueCartInput): OfflineOrderSnapshot {
-  const lines = input.cartItems.map((item) => ({
-    name: item.menuItem.name,
-    quantity: item.quantity,
-    modifiers: item.selectedModifiers.map((m) => m.option.name),
-    notes: item.notes?.trim() || undefined,
-  }));
-  const totalAmount = input.cartItems.reduce((sum, item) => {
+  const lines = input.cartItems.map((item) => {
     const extra = item.selectedModifiers.reduce((s, m) => s + Number(m.option.extra_price), 0);
-    return sum + (Number(item.menuItem.price) + extra) * item.quantity;
-  }, 0);
+    return {
+      name: item.menuItem.name,
+      quantity: item.quantity,
+      modifiers: item.selectedModifiers.map((m) => m.option.name),
+      notes: item.notes?.trim() || undefined,
+      total: (Number(item.menuItem.price) + extra) * item.quantity,
+    };
+  });
+  const totalAmount = lines.reduce((sum, line) => sum + line.total, 0);
   return {
     offlineRef: "", // filled in by the caller once the id is known
     tableName: input.tableName,
@@ -108,7 +109,12 @@ function buildSnapshot(input: EnqueueCartInput): OfflineOrderSnapshot {
   };
 }
 
-async function baseEntry(kind: OutboxEntry["kind"]): Promise<
+async function baseEntry(
+  kind: OutboxEntry["kind"],
+  // The key of an online attempt whose answer never came back, so the
+  // server recognises the retry. A sale born offline gets a fresh one.
+  id: string = crypto.randomUUID()
+): Promise<
   Pick<
     OutboxEntry,
     | "id"
@@ -129,7 +135,6 @@ async function baseEntry(kind: OutboxEntry["kind"]): Promise<
     | "result"
   >
 > {
-  const id = crypto.randomUUID();
   const [seq, deviceId, locationId] = await Promise.all([
     nextSeq(),
     getDeviceId(),
@@ -161,9 +166,10 @@ async function baseEntry(kind: OutboxEntry["kind"]): Promise<
 /** A cart built offline, parked (no payment yet). */
 export async function enqueuePark(
   input: EnqueueCartInput,
-  expectedShiftId: string | null
+  expectedShiftId: string | null,
+  clientUuid?: string
 ): Promise<OutboxEntry> {
-  const base = await baseEntry("create_order");
+  const base = await baseEntry("create_order", clientUuid);
   const snapshot = buildSnapshot(input);
   snapshot.offlineRef = base.offlineRef;
   const entry: OutboxEntry = {
@@ -217,9 +223,10 @@ export async function enqueuePaymentForServerOrder(
   payment: OfflinePaymentPayload,
   clientCharge: ClientCharge,
   snapshot: OfflineOrderSnapshot,
-  expectedShiftId: string | null
+  expectedShiftId: string | null,
+  clientUuid?: string
 ): Promise<OutboxEntry> {
-  const base = await baseEntry("pay_order");
+  const base = await baseEntry("pay_order", clientUuid);
   const entry: OutboxEntry = {
     ...base,
     serverOrderId,
@@ -254,14 +261,33 @@ export async function enqueueOpenShift(openingFloat: number): Promise<OutboxEntr
 }
 
 /**
- * Discard a purely local entry — nothing was ever sent, no money was
- * taken. Only valid for a still-`pending` `create_order` (never once a
- * payment is attached, and never a `pay_order` against a real server
- * order, which represents money that WAS taken).
+ * Discard a purely local entry — no money was taken. Only valid for a
+ * `create_order` that is waiting or was refused (never once a payment is
+ * attached, and never a `pay_order` against a real server order, which
+ * represents money that WAS taken).
  */
 export async function discardLocalEntry(entryId: string): Promise<boolean> {
   const entry = await getOutboxEntry(entryId);
-  if (!entry || entry.kind !== "create_order" || entry.status !== "pending") return false;
+  if (!entry || entry.kind !== "create_order") return false;
+  if (entry.status !== "pending" && entry.status !== "failed") return false;
+  await deleteOutboxEntry(entryId);
+  announce();
+  return true;
+}
+
+/** The server refused this payment because the order was already settled. */
+export function isConflict(entry: Pick<OutboxEntry, "status" | "lastErrorCode">): boolean {
+  return entry.status === "failed" && !!entry.lastErrorCode?.startsWith("conflict_");
+}
+
+/**
+ * Clear a payment conflict once a person has looked at it. No retry can
+ * ever make the server accept it, so without this the entry would block
+ * closing the shift and logging out on this device forever.
+ */
+export async function dismissConflict(entryId: string): Promise<boolean> {
+  const entry = await getOutboxEntry(entryId);
+  if (!entry || !isConflict(entry)) return false;
   await deleteOutboxEntry(entryId);
   announce();
   return true;

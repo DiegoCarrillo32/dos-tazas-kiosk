@@ -112,10 +112,42 @@ function clientAgeSeconds(entry: OutboxEntry): number {
   return Math.max(0, (Date.now() - entry.queuedAtEpochMs) / 1000);
 }
 
-async function runEntry(entry: OutboxEntry): Promise<
+type RunOutcome =
   | { ok: true; result: { orderId: string; orderNumber: number | null; status: "parked" | "completed"; discrepancy: number; warnings: unknown[] } }
-  | { ok: false; terminal: true; code: string; message: string }
-> {
+  | { ok: false; terminal: true; code: string; message: string };
+
+async function payServerOrder(entry: OutboxEntry, orderId: string): Promise<RunOutcome> {
+  if (!entry.payment) {
+    return { ok: false, terminal: true, code: "malformed_entry", message: "entry missing payment" };
+  }
+  const res = await syncOfflinePayment({
+    orderId,
+    clientUuid: entry.id,
+    clientAgeSeconds: clientAgeSeconds(entry),
+    expectedShiftId: entry.expectedShiftId,
+    payment: entry.payment,
+    clientCharge: entry.clientCharge ?? null,
+    locationId: entry.locationId,
+  });
+  if ("conflict" in res) {
+    // Money was genuinely taken twice in the real world (two devices
+    // paid the same order offline) — say so loudly, never silently.
+    return { ok: false, terminal: true, code: `conflict_${res.conflict}`, message: JSON.stringify(res) };
+  }
+  return {
+    ok: true,
+    result: {
+      orderId: res.order_id,
+      orderNumber: res.order_number,
+      status: res.status,
+      discrepancy: res.discrepancy,
+      warnings: res.warnings,
+    },
+  };
+}
+
+// Exported for lib/offline/replay.test.ts.
+export async function runEntry(entry: OutboxEntry): Promise<RunOutcome> {
   if (entry.kind === "open_shift") {
     const shiftId = await openShift(entry.openingFloat ?? 0, entry.id);
     return {
@@ -145,33 +177,10 @@ async function runEntry(entry: OutboxEntry): Promise<
   }
 
   if (entry.kind === "pay_order") {
-    if (!entry.serverOrderId || !entry.payment) {
-      return { ok: false, terminal: true, code: "malformed_entry", message: "pay_order entry missing order id or payment" };
+    if (!entry.serverOrderId) {
+      return { ok: false, terminal: true, code: "malformed_entry", message: "pay_order entry missing order id" };
     }
-    const res = await syncOfflinePayment({
-      orderId: entry.serverOrderId,
-      clientUuid: entry.id,
-      clientAgeSeconds: clientAgeSeconds(entry),
-      expectedShiftId: entry.expectedShiftId,
-      payment: entry.payment,
-      clientCharge: entry.clientCharge ?? null,
-      locationId: entry.locationId,
-    });
-    if ("conflict" in res) {
-      // Money was genuinely taken twice in the real world (two devices
-      // paid the same order offline) — say so loudly, never silently.
-      return { ok: false, terminal: true, code: `conflict_${res.conflict}`, message: JSON.stringify(res) };
-    }
-    return {
-      ok: true,
-      result: {
-        orderId: res.order_id,
-        orderNumber: res.order_number,
-        status: res.status,
-        discrepancy: res.discrepancy,
-        warnings: res.warnings,
-      },
-    };
+    return payServerOrder(entry, entry.serverOrderId);
   }
 
   // create_order / create_and_pay
@@ -195,6 +204,13 @@ async function runEntry(entry: OutboxEntry): Promise<
     clientCharge: entry.clientCharge ?? null,
     locationId: entry.locationId,
   });
+  // The order had already landed (its first answer was lost) and the
+  // customer paid in the meantime. A replay never looks at the payment, so
+  // without this the money would be taken and the order left unpaid. If the
+  // payment landed too, this is just another replay.
+  if (entry.kind === "create_and_pay" && res.replayed) {
+    return payServerOrder(entry, res.order_id);
+  }
   return {
     ok: true,
     result: {

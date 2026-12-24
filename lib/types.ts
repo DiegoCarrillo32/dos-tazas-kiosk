@@ -348,6 +348,12 @@ export type CartItem = {
    * order_items.notes — see supabase/migrations/00005, 00009, 00013, 00019.
    */
   notes?: string;
+  /**
+   * Set while editing an order already sent to the Counter: this line is
+   * that order's `orderItemId`, and it keeps the price it was taken at.
+   * Changing its modifiers drops this, which makes it a new line.
+   */
+  saved?: { orderItemId: string; unitPrice: number };
 };
 
 export type SelectedModifier = {

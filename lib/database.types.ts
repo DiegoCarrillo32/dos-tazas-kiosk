@@ -1098,6 +1098,7 @@ export type Database = {
           p_discount_reason?: string
           p_discount_type?: string
           p_discount_value?: number
+          p_expected_gross?: number
           p_order_id: string
           p_payment_method: string
           p_payment_reference?: string
@@ -1125,6 +1126,14 @@ export type Database = {
         Returns: string
       }
       current_shift_id: { Args: never; Returns: string }
+      edit_order: {
+        Args: {
+          p_expected_updated_at: string
+          p_items: Json
+          p_order_id: string
+        }
+        Returns: undefined
+      }
       get_current_location_id: { Args: never; Returns: string }
       is_admin: { Args: never; Returns: boolean }
       is_admin_at: { Args: { p_location_id: string }; Returns: boolean }

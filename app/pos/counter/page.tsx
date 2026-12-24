@@ -29,8 +29,10 @@ import { useMergedParkedOrders, type QueueOrder } from "@/lib/offline/useMergedP
 import { useOutbox } from "@/lib/offline/useOutbox";
 import { attachPayment, discardLocalEntry, enqueuePaymentForServerOrder } from "@/lib/offline/outbox";
 import { isNetworkError } from "@/lib/offline/sync";
+import { isOrderChangedError } from "@/lib/queries";
 import type { OfflineOrderSnapshot, OfflinePaymentPayload } from "@/lib/offline/types";
 import { useCheckoutState } from "./_hooks/useCheckoutState";
+import FloorView from "../floor/FloorView";
 import { ShiftBanner } from "./_components/ShiftBanner";
 import { OrderQueue } from "./_components/OrderQueue";
 import { CheckoutSummary } from "./_components/CheckoutSummary";
@@ -63,6 +65,9 @@ export default function CounterView() {
 
   const checkout = useCheckoutState();
   const [selectedOrder, setSelectedOrder] = useState<QueueOrder | null>(null);
+  // The order as it was when "Edit" was tapped: its updated_at is what tells
+  // the server whether another device touched it meanwhile.
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [receiptProvisional, setReceiptProvisional] = useState<{ offlineRef: string } | null>(null);
@@ -392,6 +397,7 @@ export default function CounterView() {
         // it holds the discount arithmetic.
         waiveServiceCharge: checkout.waiveService,
         serviceType: checkout.serviceType,
+        expectedGross: grossBeforeDiscount,
       })
       .then(
         () => {
@@ -405,6 +411,11 @@ export default function CounterView() {
           // reach Supabase — queue the payment instead of losing it.
           if (isNetworkError(err)) {
             void queueOfflinePayment(currentSelected, completed, clientUuid);
+            return;
+          }
+          if (isOrderChangedError(err)) {
+            void refetch();
+            toast(t("counter.alertOrderChanged"));
             return;
           }
           toast(err instanceof Error ? err.message : t("counter.alertFailedComplete"));
@@ -441,6 +452,31 @@ export default function CounterView() {
       }
     );
   };
+
+  const handleEditOrder = () => {
+    if (!currentSelected) return;
+    // An order still in this device's queue has no server copy to edit, and
+    // changing the queued one could be lost: its first attempt may already
+    // have landed (see createOrder's clientUuid).
+    if (currentSelected.__local || conn === "offline") {
+      toast(t("floor.editNeedsConnection"));
+      return;
+    }
+    setEditingOrder(currentSelected);
+  };
+
+  if (editingOrder) {
+    return (
+      <FloorView
+        editOrder={editingOrder}
+        onClose={(saved) => {
+          setEditingOrder(null);
+          // The cash received, tip and discount were keyed against the old order.
+          if (saved) checkout.selectOrder(editingOrder.service_type);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col h-full">
@@ -501,6 +537,11 @@ export default function CounterView() {
               <div className="flex-1 overflow-y-auto p-4 md:p-5 lg:p-8 space-y-5 md:space-y-6 lg:space-y-8">
                 <CheckoutSummary
                   order={currentSelected}
+                  onEdit={
+                    currentSelected.__payPending || completeOrderMut.isPending || voidOrderMut.isPending || isQueueingPayment
+                      ? undefined
+                      : handleEditOrder
+                  }
                   totalDue={totalDue}
                   discountAmount={discountAmount}
                   discountReason={checkout.discountReason}

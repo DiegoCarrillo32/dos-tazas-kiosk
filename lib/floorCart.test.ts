@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { CartItem, MenuItem } from "./types";
+import type { CartItem, MenuItem, Modifier, Order } from "./types";
 import {
+  cartUnitPrice,
   FLOOR_CART_MAX_AGE_MS,
+  orderToCart,
   parseStoredCart,
   reconcileCart,
   type StoredFloorCart,
@@ -136,5 +138,40 @@ describe("reconcileCart", () => {
 
   it("empties the cart when the whole menu is gone", () => {
     expect(reconcileCart([makeCartItem()], [])).toEqual([]);
+  });
+});
+
+describe("orderToCart", () => {
+  const order = {
+    order_items: [
+      {
+        id: "line-1",
+        menu_item_id: "item-1",
+        quantity: 2,
+        unit_price: 2000,
+        notes: "sin azúcar",
+        menu_item: { name: "Café Americano" },
+        modifiers: [{ modifier_option_id: "opt-1", name: "Leche: Avena", extra_price: 500 }],
+      },
+    ],
+  } as unknown as Order;
+  const modifiers = [
+    { id: "mod-1", name: "Leche", options: [{ id: "opt-1", name: "Avena", extra_price: 700 }] },
+  ] as unknown as Modifier[];
+
+  it("keeps the price the order was taken at, whatever the menu says today", () => {
+    const [line] = orderToCart(order, [makeMenuItem({ price: 9999 })], modifiers);
+    expect(line.saved).toEqual({ orderItemId: "line-1", unitPrice: 2000 });
+    expect(cartUnitPrice(line)).toBe(2000);
+    expect(line.quantity).toBe(2);
+    expect(line.notes).toBe("sin azúcar");
+    expect(line.selectedModifiers[0]).toMatchObject({ modifierId: "mod-1", option: { id: "opt-1" } });
+  });
+
+  it("rebuilds a line whose product and option left the menu", () => {
+    const [line] = orderToCart(order, [], []);
+    expect(line.menuItem.name).toBe("Café Americano");
+    expect(line.selectedModifiers[0].option).toMatchObject({ id: "opt-1", name: "Avena" });
+    expect(cartUnitPrice(line)).toBe(2000);
   });
 });

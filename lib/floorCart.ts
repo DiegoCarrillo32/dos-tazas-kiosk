@@ -1,4 +1,12 @@
-import type { CartItem, MenuItem, ServiceType } from "./types";
+import type {
+  CartItem,
+  MenuItem,
+  Modifier,
+  ModifierOption,
+  Order,
+  SelectedModifier,
+  ServiceType,
+} from "./types";
 
 /**
  * Draft-cart persistence for the Floor.
@@ -52,6 +60,60 @@ export function reconcileCart(items: CartItem[], menuItems: MenuItem[]): CartIte
     if (!live) return [];
     return [{ ...item, menuItem: live }];
   });
+}
+
+/** What one unit of this line costs, extras included. */
+export function cartUnitPrice(item: CartItem): number {
+  if (item.saved) return item.saved.unitPrice;
+  return (
+    Number(item.menuItem.price) +
+    item.selectedModifiers.reduce((s, m) => s + m.option.extra_price, 0)
+  );
+}
+
+export function sameOptions(a: SelectedModifier[], b: SelectedModifier[]): boolean {
+  if (a.length !== b.length) return false;
+  const ids = new Set(a.map((m) => m.option.id));
+  return b.every((m) => ids.has(m.option.id));
+}
+
+/**
+ * An order already sent to the Counter, as a cart the Floor can edit.
+ *
+ * A product or an option can have left the menu since. Unlike a restored
+ * draft (reconcileCart), nothing is dropped for that: the customer did
+ * order it, so the line is rebuilt from what the order itself remembers.
+ */
+export function orderToCart(order: Order, menuItems: MenuItem[], modifiers: Modifier[]): CartItem[] {
+  const byId = new Map(menuItems.map((m) => [m.id, m]));
+  return (order.order_items ?? []).map((line) => ({
+    cartId: line.id,
+    menuItem:
+      byId.get(line.menu_item_id) ??
+      ({
+        id: line.menu_item_id,
+        name: line.menu_item?.name ?? "Item",
+        price: Number(line.unit_price),
+      } as MenuItem),
+    quantity: line.quantity,
+    selectedModifiers: (line.modifiers ?? []).map((m) => {
+      const modifier = modifiers.find((x) => x.options?.some((o) => o.id === m.modifier_option_id));
+      return {
+        modifierId: modifier?.id ?? "",
+        modifierName: modifier?.name ?? "",
+        option:
+          modifier?.options?.find((o) => o.id === m.modifier_option_id) ??
+          ({
+            id: m.modifier_option_id,
+            // Stored as "Modifier: Option".
+            name: m.name.replace(/^[^:]*: /, ""),
+            extra_price: Number(m.extra_price),
+          } as ModifierOption),
+      };
+    }),
+    notes: line.notes ?? undefined,
+    saved: { orderItemId: line.id, unitPrice: Number(line.unit_price) },
+  }));
 }
 
 /** Parse and validate whatever came back from storage. Returns null for anything unusable. */

@@ -588,6 +588,40 @@ export async function fetchOrderNumber(orderId: string): Promise<number | null> 
   return data?.order_number ?? null;
 }
 
+/** Raised by edit_order and complete_order_once when another device got there first. */
+export const isOrderChangedError = (err: unknown): boolean =>
+  (err as { message?: unknown } | null)?.message === "order_changed";
+
+/**
+ * Replace what a parked order holds with `cartItems` (00040). Lines that
+ * were already on it go over by id, so they keep their price and cost.
+ */
+export function cartItemsToEditItems(cartItems: CartItem[]) {
+  return cartItems.map((item) =>
+    item.saved
+      ? {
+          order_item_id: item.saved.orderItemId,
+          quantity: item.quantity,
+          notes: item.notes?.trim() || undefined,
+        }
+      : cartItemsToRpcItems([item])[0]
+  );
+}
+
+export async function editOrder(
+  orderId: string,
+  cartItems: CartItem[],
+  /** `updated_at` of the order the cashier started from. */
+  expectedUpdatedAt: string
+): Promise<void> {
+  const { error } = await supabase().rpc("edit_order", {
+    p_order_id: orderId,
+    p_items: cartItemsToEditItems(cartItems),
+    p_expected_updated_at: expectedUpdatedAt,
+  });
+  if (error) throw error;
+}
+
 // Append items to an existing open tab (parked order on a table).
 export async function appendToOrder(
   orderId: string,
@@ -639,6 +673,8 @@ export async function completeOrder(params: {
   waiveServiceCharge?: boolean;
   /** Correct the service type at the till; omitted leaves it as parked. */
   serviceType?: ServiceType;
+  /** The order's IVA-inclusive total as the till showed it, before discount, servicio and tip. */
+  expectedGross?: number;
 }): Promise<void> {
   // complete_order recomputes the total (discount, IVA re-split, tip) and
   // validates the cash tendered server-side before marking the order
@@ -670,6 +706,7 @@ export async function completeOrder(params: {
     // server holds the rate.
     p_waive_service: params.waiveServiceCharge ? true : undefined,
     p_service_type: params.serviceType ?? undefined,
+    p_expected_gross: params.expectedGross,
   });
   if (error) throw error;
 }

@@ -30,6 +30,7 @@ import {
   recordCashMovement,
   createOrder,
   appendToOrder,
+  editOrder,
   completeOrder,
   voidOrder,
   refundOrder,
@@ -212,12 +213,16 @@ export function useParkedOrders() {
  * Subscribe to live order changes so the parked-orders queue refreshes the
  * moment the Floor sends, the Counter completes, or an order is voided —
  * no manual refresh needed. Returns whether the realtime channel is connected.
+ *
+ * Only one mounted component may subscribe: a second subscription to the same
+ * channel throws. A screen shown inside another that already has it passes false.
  */
-export function useOrdersRealtime(): boolean {
+export function useOrdersRealtime(enabled = true): boolean {
   const qc = useQueryClient();
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     const supabase = createClient();
     // A live websocket to Supabase is the best evidence available that the
     // API is actually reachable — better than navigator.onLine, which
@@ -262,7 +267,7 @@ export function useOrdersRealtime(): boolean {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [qc]);
+  }, [qc, enabled]);
 
   return connected;
 }
@@ -293,6 +298,19 @@ export function useAppendToOrder() {
   });
 }
 
+/** Correct an order already sent to the Counter. Available to all staff, like voiding. */
+export function useEditOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { orderId: string; cartItems: CartItem[]; expectedUpdatedAt: string }) =>
+      editOrder(params.orderId, params.cartItems, params.expectedUpdatedAt),
+    // On error too: a refusal means this device's copy is out of date.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.parkedOrders });
+    },
+  });
+}
+
 export function useCompleteOrder() {
   const qc = useQueryClient();
   return useMutation({
@@ -312,6 +330,7 @@ export function useCompleteOrder() {
       discountItems?: DiscountItemRef[] | null;
       waiveServiceCharge?: boolean;
       serviceType?: ServiceType;
+      expectedGross?: number;
     }) => completeOrder(params),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.parkedOrders });

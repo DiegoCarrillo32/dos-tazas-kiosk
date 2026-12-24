@@ -1,5 +1,7 @@
 "use client";
 
+import { Pencil } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import type { OrderItem } from "@/lib/types";
 import type { QueueOrder } from "@/lib/offline/useMergedParkedOrders";
 import { formatMoney } from "@/lib/utils";
@@ -8,6 +10,7 @@ import { useT } from "@/lib/i18n/LanguageContext";
 /** The order's line items and the money breakdown (discount/subtotal/IVA/tip/total). */
 export function CheckoutSummary({
   order,
+  onEdit,
   totalDue,
   discountAmount,
   discountReason,
@@ -22,6 +25,8 @@ export function CheckoutSummary({
   currency,
 }: {
   order: QueueOrder;
+  /** Absent while the order can't be edited (being paid, or already paid offline). */
+  onEdit?: () => void;
   totalDue: number;
   discountAmount: number;
   discountReason: string;
@@ -65,6 +70,11 @@ export function CheckoutSummary({
               </span>
             )}
           </p>
+          {onEdit && (
+            <Button variant="secondary" size="sm" onClick={onEdit} leftIcon={<Pencil className="w-4 h-4" />} className="mt-2 min-h-[44px]">
+              {t("counter.editOrder")}
+            </Button>
+          )}
         </div>
         <div className="text-3xl font-black text-expresso">
           {formatMoney(totalDue, currency)}

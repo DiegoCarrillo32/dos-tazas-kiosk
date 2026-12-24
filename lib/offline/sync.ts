@@ -307,6 +307,22 @@ export function kick() {
   }, 50);
 }
 
+/**
+ * Send what is waiting right now, ignoring the retry backoff. For the
+ * moments someone (or the browser) knows the connection is back — waiting
+ * out up to five minutes there only holds up closing the shift.
+ */
+export async function kickNow(): Promise<void> {
+  for (const e of await getAllOutboxEntries()) {
+    if (e.status === "pending" && e.nextAttemptAt > Date.now()) {
+      await updateOutboxEntry(e.id, (cur) =>
+        cur.status === "pending" ? { ...cur, nextAttemptAt: Date.now() } : null
+      );
+    }
+  }
+  kick();
+}
+
 async function drain() {
   if (draining) return;
   if (typeof navigator !== "undefined" && "locks" in navigator) {
@@ -373,7 +389,7 @@ export function initSyncEngine(client: QueryClient) {
 
   void resetInflightToPending();
 
-  window.addEventListener("online", kick);
+  window.addEventListener("online", () => void kickNow());
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") kick();
   });

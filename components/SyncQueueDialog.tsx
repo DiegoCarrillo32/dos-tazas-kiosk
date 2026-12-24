@@ -18,7 +18,7 @@ import { RefreshCw } from "lucide-react";
  */
 export function SyncQueueDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const { entries, retryEntry, retryAll, dismissConflict, kick } = useOutbox();
+  const { entries, retryEntry, retryAll, dismissConflict, kickNow } = useOutbox();
 
   // Newest first — staff scanning the panel care most about what just
   // happened, not the oldest thing still stuck in backoff.
@@ -34,7 +34,7 @@ export function SyncQueueDialog({ onClose }: { onClose: () => void }) {
           <Button
             variant="secondary"
             className="flex-1"
-            onClick={() => kick()}
+            onClick={() => void kickNow()}
             leftIcon={<RefreshCw className="w-4 h-4" />}
           >
             {t("offline.refresh")}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { discardLocalEntry, dismissConflict, listOutboxEntries, subscribeOutbox } from "./outbox";
-import { kick, retryAll, retryEntry } from "./sync";
+import { kickNow, retryAll, retryEntry } from "./sync";
 import type { OutboxEntry } from "./types";
 
 export function useOutbox() {
@@ -28,6 +28,6 @@ export function useOutbox() {
     retryAll,
     discardLocalEntry,
     dismissConflict,
-    kick,
+    kickNow,
   };
 }

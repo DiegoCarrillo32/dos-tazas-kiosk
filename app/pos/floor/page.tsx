@@ -218,33 +218,17 @@ export default function FloorView() {
   const t = useT();
   const toast = useToast();
   const confirmDialog = useConfirm();
-  const {
-    data: categories = [],
-    isLoading: catsLoading,
-    isLoadingError: catsError,
-    refetch: refetchCategories,
-  } = useCategories();
-  const {
-    data: menuItems = [],
-    isLoading: itemsLoading,
-    isLoadingError: itemsError,
-    refetch: refetchMenuItems,
-  } = useMenuItems();
+  const categoriesQuery = useCategories();
+  const menuItemsQuery = useMenuItems();
+  const { data: categories = [] } = categoriesQuery;
+  const { data: menuItems = [] } = menuItemsQuery;
   const { data: tables = [] } = useTables();
   const { data: parkedOrders = [], refetch: refetchParkedOrders } = useParkedOrders();
   const { data: settings } = useLocationSettings();
-  const {
-    data: allModifiers = [],
-    isLoading: modsLoading,
-    isLoadingError: modsError,
-    refetch: refetchModifiers,
-  } = useAllModifiers();
-  const {
-    data: modifierMap = {},
-    isLoading: modMapLoading,
-    isLoadingError: modMapError,
-    refetch: refetchModifierMap,
-  } = useMenuItemModifierMap();
+  const modifiersQuery = useAllModifiers();
+  const modifierMapQuery = useMenuItemModifierMap();
+  const { data: allModifiers = [] } = modifiersQuery;
+  const { data: modifierMap = {} } = modifierMapQuery;
   const currency = settings?.currency ?? "CRC";
 
   // Resolve each product's modifiers from cache so taps are instant (no fetch).
@@ -338,10 +322,12 @@ export default function FloorView() {
 
   // Modifiers count as part of the menu: without them a tap adds the product
   // straight to the cart, skipping its required choices and their extras.
-  const isLoading = catsLoading || itemsLoading || modsLoading || modMapLoading;
+  const menuQueries = [categoriesQuery, menuItemsQuery, modifiersQuery, modifierMapQuery];
   // isLoadingError, not isError: a background refresh that fails while the
-  // saved menu is on screen must not take the menu away mid-shift.
-  const loadFailed = catsError || itemsError || modsError || modMapError;
+  // saved menu is on screen must not take the menu away mid-shift. Paused is
+  // "no connection and nothing saved" — not an empty menu either.
+  const loadFailed = menuQueries.some((r) => r.isLoadingError || (r.isPending && r.isPaused));
+  const isLoading = !loadFailed && menuQueries.some((r) => r.isPending);
 
   const effectiveCategory = activeCategory ?? categories[0]?.id ?? null;
 
@@ -591,10 +577,7 @@ export default function FloorView() {
         <Button
           variant="secondary"
           onClick={() => {
-            void refetchCategories();
-            void refetchMenuItems();
-            void refetchModifiers();
-            void refetchModifierMap();
+            for (const r of menuQueries) void r.refetch();
           }}
         >
           {t("floor.retry")}

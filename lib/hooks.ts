@@ -65,7 +65,6 @@ import {
   updateStaffRole,
   removeStaffMember,
   addStaffMemberByEmail,
-  inviteStaffMember,
   updateOwnProfile,
   getCurrentProfile,
   resetProfileCache,
@@ -78,6 +77,7 @@ import {
   archiveLocation,
   restoreLocation,
 } from "./queries";
+import { cancelInvitation, createInvitation, fetchPendingInvitations } from "./staffInvitations";
 import type { CartItem, CashMovementType, CountedBreakdown, DiscountType, PaymentMethod, ServiceType } from "./types";
 
 // ─── Cache durations ───────────────────────────────────────────────
@@ -108,6 +108,7 @@ export const queryKeys = {
   profitReport: (start?: string, end?: string) =>
     ["analytics", "profit", start, end] as const,
   staffProfiles: ["staffProfiles"] as const,
+  staffInvitations: ["staffInvitations"] as const,
   currentProfile: ["currentProfile"] as const,
   sessionContext: ["sessionContext"] as const,
   locationSettings: ["locationSettings"] as const,
@@ -716,25 +717,32 @@ export function useAddStaffMemberByEmail() {
   });
 }
 
-export function useInviteStaff() {
+/** Invitations sent and not used yet, newest first. */
+export function useStaffInvitations() {
+  return useQuery({
+    queryKey: queryKeys.staffInvitations,
+    queryFn: fetchPendingInvitations,
+    staleTime: SHORT_CACHE,
+  });
+}
+
+/** Resolves to the link to send. Replaces any earlier link for the same email. */
+export function useCreateInvitation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (params: {
-      email: string;
-      password: string;
-      firstName: string;
-      lastName: string;
-      role: "admin" | "staff";
-    }) =>
-      inviteStaffMember(
-        params.email,
-        params.password,
-        params.firstName,
-        params.lastName,
-        params.role
-      ),
+    mutationFn: createInvitation,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.staffProfiles });
+      qc.invalidateQueries({ queryKey: queryKeys.staffInvitations });
+    },
+  });
+}
+
+export function useCancelInvitation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: cancelInvitation,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.staffInvitations });
     },
   });
 }

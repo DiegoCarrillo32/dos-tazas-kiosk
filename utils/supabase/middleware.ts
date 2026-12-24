@@ -61,6 +61,9 @@ export async function updateSession(request: NextRequest) {
   if (
     !authed &&
     !request.nextUrl.pathname.startsWith('/login') &&
+    // Where an invited staff member chooses their password — they have no
+    // account yet. The page itself is empty without a valid link.
+    request.nextUrl.pathname !== '/invitacion' &&
     request.nextUrl.pathname !== '/' &&
     // /offline is the service worker's navigation fallback (public/sw.js)
     // — a public, static page by design so it works with no session and

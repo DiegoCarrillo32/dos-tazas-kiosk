@@ -14,8 +14,9 @@ export const config = {
      * - favicon.ico (favicon file)
      * - sw.js (the offline service worker — a redirect here kills registration outright)
      * - manifest.webmanifest (the PWA manifest)
+     * - images and the brand fonts (.ttf): signed-out pages use them too
      * Feel free to modify this pattern to include more paths.
      */
-    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ttf)$).*)',
   ],
 };

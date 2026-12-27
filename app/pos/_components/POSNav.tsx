@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Coffee, MonitorPlay, LogOut, UserCircle } from "lucide-react";
+import { ClipboardList, Coffee, MonitorPlay, LogOut, UserCircle } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { useT } from "@/lib/i18n/LanguageContext";
@@ -105,6 +105,13 @@ export default function POSNav({
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Not only for staff accounts: the till often runs on the admin's. */}
+          <Link
+            href="/staff"
+            className="hidden sm:flex items-center min-h-[44px] text-sm font-medium text-expresso/60 hover:text-expresso"
+          >
+            {t("nav.team")}
+          </Link>
           {isAdmin && (
             <Link
               href="/admin"
@@ -113,9 +120,7 @@ export default function POSNav({
               {t("nav.admin")}
             </Link>
           )}
-          {isAdmin && (
-            <div className="h-8 w-px bg-warm-roast/20 hidden sm:block"></div>
-          )}
+          <div className="h-8 w-px bg-warm-roast/20 hidden sm:block"></div>
           <LanguageToggle />
           <ThemeToggle />
           <button
@@ -175,6 +180,13 @@ export default function POSNav({
               )}
             </span>
             <span className="text-xs font-medium">{t("nav.counter")}</span>
+          </Link>
+          <Link
+            href="/staff"
+            className="flex flex-col items-center justify-center w-full gap-1 text-expresso/60 hover:text-expresso transition-colors"
+          >
+            <ClipboardList className="w-5 h-5" />
+            <span className="text-xs font-medium">{t("nav.team")}</span>
           </Link>
           {isAdmin && (
             <Link

@@ -928,6 +928,48 @@ export type Database = {
           },
         ]
       }
+      shortages: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_out: boolean
+          item: string
+          location_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_out: boolean
+          item: string
+          location_id?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_out?: boolean
+          item?: string
+          location_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shortages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shortages_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_invitations: {
         Row: {
           accepted_at: string | null

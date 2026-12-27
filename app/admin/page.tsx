@@ -4,6 +4,7 @@ import { DollarSign, ShoppingBag, Coffee, TrendingUp, TrendingDown, Minus } from
 import { useTodayAnalytics } from "@/lib/hooks";
 import { cn, formatMoney } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
+import { ShortageList } from "@/components/ShortageList";
 import { StatCardsSkeleton } from "./_components/Skeletons";
 
 export default function AdminDashboard() {
@@ -12,6 +13,8 @@ export default function AdminDashboard() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+      <ShortageList subtitle={t("shortages.adminSubtitle")} isAdmin />
+
       <div>
         <h1 className="text-2xl font-bold text-expresso">{t("dashboard.title")}</h1>
         <p className="text-expresso/60 mt-1">{t("dashboard.subtitle")}</p>

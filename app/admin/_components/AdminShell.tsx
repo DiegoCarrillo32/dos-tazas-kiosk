@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, HandCoins, Banknote } from "lucide-react";
+import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, ClipboardList, HandCoins, Banknote } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
@@ -28,9 +28,12 @@ type NavKey =
   | "admin.transactionHistory"
   | "admin.financialReports"
   | "admin.locations"
-  | "admin.settings";
+  | "admin.settings"
+  | "shortages.title";
 
-const NAV_ITEMS: { href: string; labelKey: NavKey; icon: React.ElementType }[] = [
+type NavItem = { href: string; labelKey: NavKey; icon: React.ElementType };
+
+const ADMIN_NAV: NavItem[] = [
   { href: "/admin", labelKey: "admin.dashboard", icon: LayoutDashboard },
   { href: "/admin/analytics", labelKey: "admin.analytics", icon: BarChart3 },
   { href: "/admin/profit", labelKey: "admin.profit", icon: HandCoins },
@@ -46,6 +49,10 @@ const NAV_ITEMS: { href: string; labelKey: NavKey; icon: React.ElementType }[] =
   { href: "/admin/reports", labelKey: "admin.financialReports", icon: FileText },
   { href: "/admin/locations", labelKey: "admin.locations", icon: Building2 },
   { href: "/admin/settings", labelKey: "admin.settings", icon: Settings },
+];
+
+const STAFF_NAV: NavItem[] = [
+  { href: "/staff", labelKey: "shortages.title", icon: ClipboardList },
 ];
 
 /**
@@ -195,17 +202,19 @@ function LocationSwitcherSheet() {
  * visible.
  */
 function NavLinks({
+  items,
   pathname,
   t,
   onNavigate,
 }: {
+  items: NavItem[];
   pathname: string;
   t: ReturnType<typeof useT>;
   onNavigate?: () => void;
 }) {
   return (
     <>
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const Icon = item.icon;
         const isActive = pathname === item.href;
         return (
@@ -259,12 +268,16 @@ function SidebarFooter({
   );
 }
 
+/** The admin's frame, also used by the team area (app/staff) with its own menu. */
 export default function AdminShell({
   children,
+  area = "admin",
 }: {
   children: React.ReactNode;
+  area?: "admin" | "staff";
 }) {
   const t = useT();
+  const items = area === "admin" ? ADMIN_NAV : STAFF_NAV;
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   // Shared with POSNav — enforces the same pending-outbox guard and
@@ -339,7 +352,7 @@ export default function AdminShell({
           </div>
 
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            <NavLinks pathname={pathname} t={t} onNavigate={() => setIsMobileMenuOpen(false)} />
+            <NavLinks items={items} pathname={pathname} t={t} onNavigate={() => setIsMobileMenuOpen(false)} />
           </nav>
 
           {/* Safe-area inset is added to the 1rem, not swapped in for it — a
@@ -361,7 +374,7 @@ export default function AdminShell({
             </div>
             <div className="min-w-0">
               <h1 className="font-bold tracking-tight text-expresso truncate">Dos Tazas</h1>
-              <p className="text-xs text-expresso/60 truncate">{t("admin.adminPortal")}</p>
+              <p className="text-xs text-expresso/60 truncate">{t(area === "admin" ? "admin.adminPortal" : "nav.teamPortal")}</p>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -371,7 +384,7 @@ export default function AdminShell({
         </div>
 
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          <NavLinks pathname={pathname} t={t} />
+          <NavLinks items={items} pathname={pathname} t={t} />
         </nav>
 
         {/* Safe-area inset is added to the 1rem, not swapped in for it — a

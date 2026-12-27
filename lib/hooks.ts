@@ -52,6 +52,9 @@ import {
   updateModifierOption,
   deleteModifierOption,
   fetchMenuItemModifierLinks,
+  fetchShortages,
+  createShortage,
+  deleteShortage,
   fetchIngredients,
   createIngredient,
   updateIngredient,
@@ -94,6 +97,7 @@ export const queryKeys = {
   allMenuItems: (includeArchived = false) =>
     ["allMenuItems", includeArchived] as const,
   modifiers: ["modifiers"] as const,
+  shortages: ["shortages"] as const,
   ingredients: ["ingredients"] as const,
   recipeItems: ["recipeItems"] as const,
   menuItemModifierMap: ["menuItemModifierMap"] as const,
@@ -147,6 +151,30 @@ export function useAllMenuItems(includeArchived = false) {
     staleTime: MED_CACHE,
   });
 }
+
+// ─── Shortage notes ────────────────────────────────────────────────
+
+/** Written on one device and read on another, so an open screen looks again every minute. */
+export function useShortages() {
+  return useQuery({
+    queryKey: queryKeys.shortages,
+    queryFn: fetchShortages,
+    refetchInterval: 1000 * 60,
+  });
+}
+
+function useShortageMutation<TArgs>(fn: (args: TArgs) => Promise<void>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    // Offline this would otherwise wait in silence, and be lost on reload.
+    networkMode: "always",
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.shortages }),
+  });
+}
+
+export const useCreateShortage = () => useShortageMutation(createShortage);
+export const useDeleteShortage = () => useShortageMutation(deleteShortage);
 
 // ─── Ingredients & Recipes (costing) ───────────────────────────────
 

@@ -376,6 +376,28 @@ export async function deleteModifier(id: string): Promise<"deleted" | "archived"
   return (data as "deleted" | "archived") ?? "archived";
 }
 
+// ─── Shortage notes ────────────────────────────────────────────────
+
+/** Open notes of the location (RLS scopes it), newest first. */
+export async function fetchShortages() {
+  const { data, error } = await supabase()
+    .from("shortages")
+    .select("id, item, is_out, created_by, created_at, author:user_profiles(first_name)")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function createShortage(input: { item: string; is_out: boolean }): Promise<void> {
+  const { error } = await supabase().from("shortages").insert(input);
+  if (error) throw error;
+}
+
+export async function deleteShortage(id: string): Promise<void> {
+  const { error } = await supabase().from("shortages").delete().eq("id", id);
+  if (error) throw error;
+}
+
 // ─── Ingredients & Recipes (costing) ───────────────────────────────
 
 export async function fetchIngredients(): Promise<Ingredient[]> {

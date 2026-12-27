@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import { Select } from "@/components/ui/Select";
 import { useConfirm, useToast } from "@/components/ui/Feedback";
+import { useStaffProfiles } from "@/lib/hooks";
 import { useDeleteEmployee, usePayrollEmployees, usePayrollRuns, useSaveEmployee, useTimeOff } from "@/lib/payrollQueries";
 import { aguinaldo, vacationBalance, type PayrollEmployee } from "@/lib/payroll";
 import { cn, formatMoney } from "@/lib/utils";
@@ -93,7 +95,14 @@ export function EmployeesTab({ today }: { today: string }) {
           </section>
         );
       })}
-      {editing && <EmployeeForm employee={editing === "new" ? null : editing} today={today} onClose={() => setEditing(null)} />}
+      {editing && (
+        <EmployeeForm
+          employee={editing === "new" ? null : editing}
+          linked={employees.filter((e) => e !== editing).map((e) => e.user_id)}
+          today={today}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
@@ -108,10 +117,23 @@ function Balance({ label, value, note }: { label: string; value: string; note: s
   );
 }
 
-function EmployeeForm({ employee, today, onClose }: { employee: PayrollEmployee | null; today: string; onClose: () => void }) {
+function EmployeeForm({
+  employee,
+  linked,
+  today,
+  onClose,
+}: {
+  employee: PayrollEmployee | null;
+  /** Accounts other employees already have. */
+  linked: (string | null)[];
+  today: string;
+  onClose: () => void;
+}) {
   const t = useT();
   const toast = useToast();
   const saveMut = useSaveEmployee();
+  const { data: accounts = [] } = useStaffProfiles();
+  const [userId, setUserId] = useState(employee?.user_id ?? "");
   const [form, setForm] = useState({
     name: employee?.name ?? "",
     position: employee?.position ?? "",
@@ -133,6 +155,7 @@ function EmployeeForm({ employee, today, onClose }: { employee: PayrollEmployee 
     saveMut.mutate(
       {
         id: employee?.id,
+        user_id: userId || null,
         name: form.name.trim(),
         position: form.position.trim() || null,
         monthly_salary: salary,
@@ -159,6 +182,16 @@ function EmployeeForm({ employee, today, onClose }: { employee: PayrollEmployee 
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label={t("payroll.name")}><Input value={form.name} onChange={set("name")} /></Field>
         <Field label={t("payroll.position")}><Input value={form.position} onChange={set("position")} /></Field>
+        <div className="sm:col-span-2">
+          <Field label={t("payroll.account")} hint={t("payroll.accountHint")}>
+            <Select value={userId} onChange={(e) => setUserId(e.target.value)}>
+              <option value="">{t("payroll.noAccount")}</option>
+              {accounts.filter((a) => !linked.includes(a.id)).map((a) => (
+                <option key={a.id} value={a.id}>{[a.first_name, a.last_name].filter(Boolean).join(" ")}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
         <div className="sm:col-span-2">
           <Field label={t("payroll.monthlySalary")}>
             <Input type="number" inputMode="decimal" min={0} step="any" value={form.salary} onChange={set("salary")} />

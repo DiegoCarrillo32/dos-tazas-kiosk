@@ -55,6 +55,15 @@ import {
   fetchShortages,
   createShortage,
   deleteShortage,
+  fetchChecklist,
+  tickTask,
+  saveChecklistTask,
+  deleteChecklistTask,
+  fetchStaffRecipes,
+  fetchMyTimeOff,
+  requestTimeOff,
+  deleteTimeOffRequest,
+  fetchPendingTimeOff,
   fetchIngredients,
   createIngredient,
   updateIngredient,
@@ -98,6 +107,11 @@ export const queryKeys = {
     ["allMenuItems", includeArchived] as const,
   modifiers: ["modifiers"] as const,
   shortages: ["shortages"] as const,
+  checklist: ["checklist"] as const,
+  staffRecipes: ["staffRecipes"] as const,
+  // Under "payroll" so it stays out of localStorage (see QueryProvider).
+  myTimeOff: ["payroll", "mine"] as const,
+  pendingTimeOff: ["pendingTimeOff"] as const,
   ingredients: ["ingredients"] as const,
   recipeItems: ["recipeItems"] as const,
   menuItemModifierMap: ["menuItemModifierMap"] as const,
@@ -152,29 +166,39 @@ export function useAllMenuItems(includeArchived = false) {
   });
 }
 
-// ─── Shortage notes ────────────────────────────────────────────────
+// ─── Team area ─────────────────────────────────────────────────────
 
 /** Written on one device and read on another, so an open screen looks again every minute. */
-export function useShortages() {
-  return useQuery({
-    queryKey: queryKeys.shortages,
-    queryFn: fetchShortages,
-    refetchInterval: 1000 * 60,
-  });
-}
+const EVERY_MINUTE = 1000 * 60;
 
-function useShortageMutation<TArgs>(fn: (args: TArgs) => Promise<void>) {
+function useTeamMutation<TArgs>(fn: (args: TArgs) => Promise<void>, queryKey: readonly string[]) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     // Offline this would otherwise wait in silence, and be lost on reload.
     networkMode: "always",
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.shortages }),
+    onSuccess: () => qc.invalidateQueries({ queryKey }),
   });
 }
 
-export const useCreateShortage = () => useShortageMutation(createShortage);
-export const useDeleteShortage = () => useShortageMutation(deleteShortage);
+export const useShortages = () =>
+  useQuery({ queryKey: queryKeys.shortages, queryFn: fetchShortages, refetchInterval: EVERY_MINUTE });
+export const useCreateShortage = () => useTeamMutation(createShortage, queryKeys.shortages);
+export const useDeleteShortage = () => useTeamMutation(deleteShortage, queryKeys.shortages);
+
+export const useChecklist = () =>
+  useQuery({ queryKey: queryKeys.checklist, queryFn: fetchChecklist, refetchInterval: EVERY_MINUTE });
+export const useTickTask = () => useTeamMutation(tickTask, queryKeys.checklist);
+export const useSaveChecklistTask = () => useTeamMutation(saveChecklistTask, queryKeys.checklist);
+export const useDeleteChecklistTask = () => useTeamMutation(deleteChecklistTask, queryKeys.checklist);
+
+export const useStaffRecipes = () =>
+  useQuery({ queryKey: queryKeys.staffRecipes, queryFn: fetchStaffRecipes, staleTime: MED_CACHE });
+
+export const useMyTimeOff = () => useQuery({ queryKey: queryKeys.myTimeOff, queryFn: fetchMyTimeOff });
+export const useRequestTimeOff = () => useTeamMutation(requestTimeOff, queryKeys.myTimeOff);
+export const useDeleteTimeOffRequest = () => useTeamMutation(deleteTimeOffRequest, queryKeys.myTimeOff);
+export const usePendingTimeOff = () => useQuery({ queryKey: queryKeys.pendingTimeOff, queryFn: fetchPendingTimeOff });
 
 // ─── Ingredients & Recipes (costing) ───────────────────────────────
 

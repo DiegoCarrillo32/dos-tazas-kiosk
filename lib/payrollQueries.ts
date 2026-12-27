@@ -3,8 +3,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { createClient, createEphemeralClient } from "@/utils/supabase/client";
+import { queryKeys } from "./hooks";
 import { getLocationId } from "./queries";
-import type { PayrollEmployee, PayrollLine, PayrollRates, PayrollRun, TimeOff } from "./payroll";
+import type { PayrollEmployee, PayrollLine, PayrollRates, PayrollRun, TimeOff, TimeOffRequest } from "./payroll";
 
 // ─── Lock ──────────────────────────────────────────────────────────
 //
@@ -65,6 +66,16 @@ export const useTimeOff = () =>
   usePayrollQuery("timeOff", () =>
     rows<TimeOff>(db().from("payroll_time_off").select("*").order("start_date", { ascending: false })));
 
+export const useTimeOffRequests = () =>
+  usePayrollQuery("requests", () =>
+    rows<TimeOffRequest>(
+      db()
+        .from("time_off_requests")
+        .select("id, user_id, start_date, end_date, note, person:user_profiles(first_name, last_name)")
+        .eq("rejected", false)
+        .order("start_date")
+    ));
+
 export const usePayrollRates = () =>
   usePayrollQuery("rates", () =>
     rows<PayrollRates>(db().from("payroll_rates").select("*").order("valid_from", { ascending: false })));
@@ -84,7 +95,11 @@ function usePayrollMutation<TArgs>(fn: (args: TArgs) => PromiseLike<{ error: unk
       const { error } = await fn(args);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["payroll"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["payroll"] });
+      // The dashboard's count of requests, answered from here.
+      qc.invalidateQueries({ queryKey: queryKeys.pendingTimeOff });
+    },
   });
 }
 
@@ -105,6 +120,20 @@ export const useSaveTimeOff = () =>
     id
       ? db().from("payroll_time_off").update(values).eq("id", id)
       : db().from("payroll_time_off").insert(values));
+
+export const useApproveTimeOff = () =>
+  usePayrollMutation(({ id, ...o }: Omit<TimeOff, "employee_id">) =>
+    db().rpc("approve_time_off_request", {
+      p_request_id: id,
+      p_type: o.type,
+      p_start: o.start_date,
+      p_end: o.end_date,
+      p_days: o.days,
+      p_notes: o.notes,
+    }));
+
+export const useRejectTimeOff = () =>
+  usePayrollMutation((id: string) => db().from("time_off_requests").update({ rejected: true }).eq("id", id));
 
 export const useDeleteTimeOff = () =>
   usePayrollMutation((id: string) => db().from("payroll_time_off").delete().eq("id", id));

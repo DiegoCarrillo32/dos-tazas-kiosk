@@ -107,6 +107,74 @@ export type Database = {
           },
         ]
       }
+      checklist_done: {
+        Row: {
+          date: string
+          done_at: string
+          done_by: string | null
+          task_id: string
+        }
+        Insert: {
+          date?: string
+          done_at?: string
+          done_by?: string | null
+          task_id: string
+        }
+        Update: {
+          date?: string
+          done_at?: string
+          done_by?: string | null
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checklist_done_done_by_fkey"
+            columns: ["done_by"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "checklist_done_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checklist_tasks: {
+        Row: {
+          created_at: string
+          id: string
+          list: string
+          location_id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          list: string
+          location_id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          list?: string
+          location_id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checklist_tasks_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ingredients: {
         Row: {
           category: string | null
@@ -1072,6 +1140,54 @@ export type Database = {
           },
         ]
       }
+      time_off_requests: {
+        Row: {
+          created_at: string
+          end_date: string
+          id: string
+          location_id: string
+          note: string | null
+          rejected: boolean
+          start_date: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          end_date: string
+          id?: string
+          location_id?: string
+          note?: string | null
+          rejected?: boolean
+          start_date: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: string
+          location_id?: string
+          note?: string | null
+          rejected?: boolean
+          start_date?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "time_off_requests_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_off_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_profiles: {
         Row: {
           active_location_id: string | null
@@ -1132,6 +1248,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      my_time_off: {
+        Args: never
+        Returns: {
+          days: number
+          end_date: string
+          id: string
+          start_date: string
+          type: string
+        }[]
+      }
+      pending_time_off_requests: { Args: never; Returns: number }
+      staff_recipes: {
+        Args: never
+        Returns: {
+          category: string | null
+          ingredient: string
+          is_estimate: boolean
+          menu_item_id: string
+          product: string
+          quantity: number
+          unit: string
+        }[]
+      }
       _insert_priced_items: {
         Args: {
           items: Json

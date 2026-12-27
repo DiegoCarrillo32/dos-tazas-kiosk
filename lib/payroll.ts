@@ -5,6 +5,8 @@ export type TimeOffType = "vacation" | "paid_leave" | "unpaid_leave" | "sick_ccs
 
 export type PayrollEmployee = {
   id: string;
+  /** Their POS account, so they see their own days off. */
+  user_id: string | null;
   name: string;
   position: string | null;
   start_date: string;
@@ -23,6 +25,16 @@ export type TimeOff = {
   end_date: string;
   days: number;
   notes: string | null;
+};
+
+/** Asked for from the team area; approving it turns it into a TimeOff. */
+export type TimeOffRequest = {
+  id: string;
+  user_id: string;
+  start_date: string;
+  end_date: string;
+  note: string | null;
+  person: { first_name: string | null; last_name: string | null } | null;
 };
 
 export type TaxBracket = { over: number; pct: number };

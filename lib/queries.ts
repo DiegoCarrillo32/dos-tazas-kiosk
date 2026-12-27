@@ -398,6 +398,89 @@ export async function deleteShortage(id: string): Promise<void> {
   if (error) throw error;
 }
 
+// ─── Opening and closing checklist ─────────────────────────────────
+
+export type ChecklistList = "open" | "close";
+export type ChecklistTask = Awaited<ReturnType<typeof fetchChecklist>>[number];
+
+/** How far back the admin can look, and a task's "last time" goes. */
+export const CHECKLIST_DAYS = 30;
+
+/** Every task with the days it was done lately, newest first. */
+export async function fetchChecklist() {
+  const since = new Date(Date.now() - CHECKLIST_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await supabase()
+    .from("checklist_tasks")
+    .select("id, list, name, created_at, done:checklist_done(date, done_at, done_by, person:user_profiles(first_name))")
+    .gte("done.date", since)
+    .order("created_at")
+    .order("date", { referencedTable: "done", ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function tickTask({ id, done }: { id: string; done: boolean }): Promise<void> {
+  const table = supabase().from("checklist_done");
+  // The database only lets today's tick be taken back.
+  const { error } = done
+    ? await table.insert({ task_id: id })
+    : await table.delete().eq("task_id", id).eq("date", await currentBusinessDate());
+  // 23505: someone else ticked it a moment ago, which is what was wanted.
+  if (error && error.code !== "23505") throw error;
+}
+
+export async function saveChecklistTask({ id, ...values }: { id?: string; list: ChecklistList; name: string }): Promise<void> {
+  const table = supabase().from("checklist_tasks");
+  const { error } = id ? await table.update(values).eq("id", id) : await table.insert(values);
+  if (error) throw error;
+}
+
+export async function deleteChecklistTask(id: string): Promise<void> {
+  const { error } = await supabase().from("checklist_tasks").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// ─── Team area: recipes and days off ───────────────────────────────
+
+/** Names and quantities only: a staff account can't read prices or costs. */
+export async function fetchStaffRecipes() {
+  const { data, error } = await supabase().rpc("staff_recipes");
+  if (error) throw error;
+  return data;
+}
+
+/** The caller's own: what payroll has, and what still waits or was declined. */
+export async function fetchMyTimeOff() {
+  const profile = await getCurrentProfile();
+  const [granted, requests] = await Promise.all([
+    supabase().rpc("my_time_off"),
+    supabase()
+      .from("time_off_requests")
+      .select("id, start_date, end_date, note, rejected")
+      .eq("user_id", profile?.id ?? "")
+      .order("start_date"),
+  ]);
+  if (granted.error) throw granted.error;
+  if (requests.error) throw requests.error;
+  return { granted: granted.data, requests: requests.data };
+}
+
+export async function requestTimeOff(input: { start_date: string; end_date: string; note: string | null }): Promise<void> {
+  const { error } = await supabase().from("time_off_requests").insert(input);
+  if (error) throw error;
+}
+
+export async function deleteTimeOffRequest(id: string): Promise<void> {
+  const { error } = await supabase().from("time_off_requests").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function fetchPendingTimeOff(): Promise<number> {
+  const { data, error } = await supabase().rpc("pending_time_off_requests");
+  if (error) throw error;
+  return data;
+}
+
 // ─── Ingredients & Recipes (costing) ───────────────────────────────
 
 export async function fetchIngredients(): Promise<Ingredient[]> {

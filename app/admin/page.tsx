@@ -1,7 +1,8 @@
 "use client";
 
-import { DollarSign, ShoppingBag, Coffee, TrendingUp, TrendingDown, Minus } from "lucide-react";
-import { useTodayAnalytics } from "@/lib/hooks";
+import Link from "next/link";
+import { CalendarDays, DollarSign, ShoppingBag, Coffee, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { usePendingTimeOff, useTodayAnalytics } from "@/lib/hooks";
 import { cn, formatMoney } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
 import { ShortageList } from "@/components/ShortageList";
@@ -10,9 +11,20 @@ import { StatCardsSkeleton } from "./_components/Skeletons";
 export default function AdminDashboard() {
   const t = useT();
   const { data: analytics, isLoading } = useTodayAnalytics();
+  const { data: pendingTimeOff = 0 } = usePendingTimeOff();
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
+      {pendingTimeOff > 0 && (
+        <Link
+          href="/admin/payroll"
+          className="flex items-center gap-3 bg-card rounded-2xl border border-warm-roast/10 shadow-sm shadow-warm-roast/5 p-4 sm:px-6 font-medium text-expresso hover:bg-warm-roast/5 transition-colors"
+        >
+          <CalendarDays className="w-5 h-5 shrink-0 text-coffee-fruit" />
+          {t("timeOff.pendingAdmin", { n: pendingTimeOff })}
+        </Link>
+      )}
+
       <ShortageList subtitle={t("shortages.adminSubtitle")} isAdmin />
 
       <div>

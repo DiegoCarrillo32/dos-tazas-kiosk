@@ -23,7 +23,7 @@ const RATES: PayrollRates = {
   child_credit: 1720, spouse_credit: 2600,
 };
 const emp = (o: Partial<PayrollEmployee> = {}): PayrollEmployee => ({
-  id: "e", name: "Prueba", position: null, start_date: "2026-01-01", end_date: null,
+  id: "e", user_id: null, name: "Prueba", position: null, start_date: "2026-01-01", end_date: null,
   monthly_salary: 600000, children: 0, spouse_credit: false, notes: null, ...o,
 });
 const off = (type: TimeOffType, start_date: string, end_date: string, days = 0): TimeOff =>

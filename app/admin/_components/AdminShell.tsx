@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, ClipboardList, HandCoins, Banknote } from "lucide-react";
+import { LayoutDashboard, Menu as MenuIcon, X, History, FileText, Store, LogOut, ArrowLeft, SlidersHorizontal, UsersRound, Settings, BarChart3, Armchair, Wallet, Building2, ChevronDown, Check, Carrot, ChefHat, CalendarDays, ClipboardList, ListChecks, HandCoins, Banknote } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
@@ -29,7 +29,10 @@ type NavKey =
   | "admin.financialReports"
   | "admin.locations"
   | "admin.settings"
-  | "shortages.title";
+  | "shortages.title"
+  | "checklist.title"
+  | "staffRecipes.title"
+  | "timeOff.title";
 
 type NavItem = { href: string; labelKey: NavKey; icon: React.ElementType };
 
@@ -42,6 +45,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/modifiers", labelKey: "admin.modifiers", icon: SlidersHorizontal },
   { href: "/admin/ingredients", labelKey: "admin.ingredients", icon: Carrot },
   { href: "/admin/recipes", labelKey: "admin.recipes", icon: ChefHat },
+  { href: "/admin/checklist", labelKey: "checklist.title", icon: ListChecks },
   { href: "/admin/staff", labelKey: "admin.staff", icon: UsersRound },
   { href: "/admin/payroll", labelKey: "admin.payroll", icon: Banknote },
   { href: "/admin/cash", labelKey: "admin.cash", icon: Wallet },
@@ -53,6 +57,9 @@ const ADMIN_NAV: NavItem[] = [
 
 const STAFF_NAV: NavItem[] = [
   { href: "/staff", labelKey: "shortages.title", icon: ClipboardList },
+  { href: "/staff/checklist", labelKey: "checklist.title", icon: ListChecks },
+  { href: "/staff/recipes", labelKey: "staffRecipes.title", icon: ChefHat },
+  { href: "/staff/time-off", labelKey: "timeOff.title", icon: CalendarDays },
 ];
 
 /**

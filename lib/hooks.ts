@@ -94,9 +94,21 @@ import type { CartItem, CashMovementType, CountedBreakdown, DiscountType, Paymen
 
 // ─── Cache durations ───────────────────────────────────────────────
 
-const LONG_CACHE = 1000 * 60 * 10;  // 10 minutes – categories, modifiers
-const MED_CACHE  = 1000 * 60 * 5;   // 5 minutes  – menu items
+const LONG_CACHE = 1000 * 60 * 10;  // 10 minutes – settings, tables, profiles
+const MED_CACHE  = 1000 * 60 * 5;   // 5 minutes  – admin lists
 const SHORT_CACHE = 1000 * 30;       // 30 seconds – orders, analytics
+
+/** Written on one device and read on another, so an open screen looks again every minute. */
+const EVERY_MINUTE = 1000 * 60;
+
+/**
+ * What the Floor sells from. The copy saved on the device (QueryProvider)
+ * still paints first and still works offline, but it never counts as fresh:
+ * a reload asks the server again, and so does an open screen every minute.
+ * With a staleTime, a product re-enabled in admin stayed "sold out" on the
+ * till for minutes, however often it was reloaded.
+ */
+const LIVE_MENU = { staleTime: 0, refetchInterval: EVERY_MINUTE };
 
 // ─── Query Keys ────────────────────────────────────────────────────
 
@@ -144,7 +156,7 @@ export function useCategories() {
   return useQuery({
     queryKey: queryKeys.categories,
     queryFn: fetchCategories,
-    staleTime: LONG_CACHE,
+    ...LIVE_MENU,
   });
 }
 
@@ -154,7 +166,7 @@ export function useMenuItems() {
   return useQuery({
     queryKey: queryKeys.menuItems,
     queryFn: fetchMenuItems,
-    staleTime: MED_CACHE,
+    ...LIVE_MENU,
   });
 }
 
@@ -167,9 +179,6 @@ export function useAllMenuItems(includeArchived = false) {
 }
 
 // ─── Team area ─────────────────────────────────────────────────────
-
-/** Written on one device and read on another, so an open screen looks again every minute. */
-const EVERY_MINUTE = 1000 * 60;
 
 function useTeamMutation<TArgs>(fn: (args: TArgs) => Promise<void>, queryKey: readonly string[]) {
   const qc = useQueryClient();
@@ -239,7 +248,7 @@ export function useAllModifiers() {
   return useQuery({
     queryKey: queryKeys.modifiers,
     queryFn: fetchAllModifiers,
-    staleTime: LONG_CACHE,
+    ...LIVE_MENU,
   });
 }
 
@@ -248,7 +257,7 @@ export function useMenuItemModifierMap() {
   return useQuery({
     queryKey: queryKeys.menuItemModifierMap,
     queryFn: fetchMenuItemModifierMap,
-    staleTime: LONG_CACHE,
+    ...LIVE_MENU,
   });
 }
 

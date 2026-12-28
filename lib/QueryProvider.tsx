@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryClient, defaultShouldDehydrateQuery } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { useState } from "react";
@@ -55,7 +55,10 @@ export default function QueryProvider({
         // Salaries stay in memory: localStorage on the till's tablet would
         // keep them readable after the payroll section locks itself.
         dehydrateOptions: {
-          shouldDehydrateQuery: (q) => q.queryKey[0] !== "payroll" && defaultShouldDehydrateQuery(q),
+          // By data, not by status: the default drops a query whose last
+          // refresh failed, so one minute of dead wifi would erase the saved
+          // menu and leave a reload with nothing to sell from.
+          shouldDehydrateQuery: (q) => q.queryKey[0] !== "payroll" && q.state.data !== undefined,
         },
         // Bump this whenever a persisted query's return SHAPE changes (not
         // just its data). Without a buster, a kiosk that was open before a

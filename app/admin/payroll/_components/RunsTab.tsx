@@ -151,7 +151,7 @@ function RunCard({
                     {t("payroll.payslip")}
                   </Button>
                 </div>
-                <Breakdown line={l} rates={run.rates} />
+                <Breakdown line={l} rates={run.rates} start={run.period_start} end={run.period_end} />
               </div>
             ))}
           </div>
@@ -201,7 +201,7 @@ function Payslip({ run, line, period, onClose }: { run: PayrollRun; line: Payrol
           <p className="text-sm">{period}</p>
         </div>
         <p className="font-bold mb-2">{line.employee_name}</p>
-        <Breakdown line={line} rates={run.rates} payslip />
+        <Breakdown line={line} rates={run.rates} start={run.period_start} end={run.period_end} payslip />
         {run.paid_on && <p className="text-sm mt-2">{t("payroll.paid", { date: day(run.paid_on) })}</p>}
         <p className="text-sm mt-10 pt-1 border-t border-expresso/40">{t("payroll.signature")}</p>
       </div>
@@ -364,7 +364,7 @@ function NewRun({ today, runs, onClose }: { today: string; runs: PayrollRun[]; o
                     </Field>
                   </div>
                 </div>
-                <Breakdown line={l} rates={rates} />
+                <Breakdown line={l} rates={rates} start={start} end={end} />
               </section>
             );
           })}

@@ -180,7 +180,7 @@ export function monthlyIncomeTax(
 // ─── One employee in one run ───────────────────────────────────────
 
 /** A month is 30 days and a quincena 15, whatever the calendar says. */
-const QUINCENA_DAYS = 15;
+export const QUINCENA_DAYS = 15;
 
 /** Employed at some point of the period. */
 export const worksIn = (e: Pick<PayrollEmployee, "start_date" | "end_date">, start: string, end: string) =>

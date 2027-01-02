@@ -105,7 +105,7 @@ function LocationSwitcher() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-1 text-xs text-expresso/60 hover:text-expresso transition-colors truncate max-w-full"
+          className="flex items-center gap-1 min-h-[44px] text-sm text-expresso/60 hover:text-expresso transition-colors truncate max-w-full"
         >
           <span className="truncate">{switching ? t("locations.switching") : (active?.name ?? t("admin.adminPortal"))}</span>
           <ChevronDown className="w-3 h-3 shrink-0" />
@@ -135,6 +135,17 @@ function LocationSwitcher() {
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** Its own row: beside the sidebar's title there is no room to read a name. */
+function SidebarLocationRow() {
+  const { options } = useSwitchableLocations();
+  if (options.length <= 1) return null;
+  return (
+    <div className="px-6 py-1 border-b border-warm-roast/10 shrink-0">
+      <LocationSwitcher />
+    </div>
   );
 }
 
@@ -389,6 +400,8 @@ export default function AdminShell({
             <ThemeToggle />
           </div>
         </div>
+
+        {area === "admin" && <SidebarLocationRow />}
 
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           <NavLinks items={items} pathname={pathname} t={t} />

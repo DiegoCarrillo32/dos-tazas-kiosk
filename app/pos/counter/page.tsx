@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Ban, CheckCircle2, Receipt } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Ban, CheckCircle2, Loader2, Receipt } from "lucide-react";
 import type { Order } from "@/lib/types";
 import {
   useCompleteOrder,
@@ -10,7 +11,6 @@ import {
   useOrdersRealtime,
   useCurrentShift,
 } from "@/lib/hooks";
-import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useToast, useConfirm } from "@/components/ui/Feedback";
 import { Receipt as ReceiptView } from "@/components/Receipt";
@@ -23,7 +23,8 @@ import {
   discountBase,
   selectionToRpcItems,
 } from "@/lib/pricing";
-import { normalizeText } from "@/lib/utils";
+import { cn, normalizeText } from "@/lib/utils";
+import { peekCheckoutHandoff, setCheckoutHandoff } from "@/lib/checkoutHandoff";
 import { useConnectionStatus } from "@/lib/offline/useConnectionStatus";
 import { useMergedParkedOrders, type QueueOrder } from "@/lib/offline/useMergedParkedOrders";
 import { useOutbox } from "@/lib/offline/useOutbox";
@@ -41,9 +42,11 @@ import { ServiceSection } from "./_components/ServiceSection";
 import { TipSection } from "./_components/TipSection";
 import { PaymentSection } from "./_components/PaymentSection";
 import { InvoiceSection } from "./_components/InvoiceSection";
+import { VoidDialog } from "./_components/VoidDialog";
 
 export default function CounterView() {
   const t = useT();
+  const router = useRouter();
   const toast = useToast();
   const confirmDialog = useConfirm();
   const { orders, isLoading, isError, refetch, isRefetching, pendingCount, failedCount } = useMergedParkedOrders();
@@ -63,8 +66,14 @@ export default function CounterView() {
     (e) => e.kind === "open_shift" && (e.status === "pending" || e.status === "inflight")
   );
 
-  const checkout = useCheckoutState();
-  const [selectedOrder, setSelectedOrder] = useState<QueueOrder | null>(null);
+  // Set when the Floor's "Charge" opened this screen: that order starts
+  // selected, and closing its receipt goes back for the next customer.
+  const [handoff] = useState(peekCheckoutHandoff);
+  useEffect(() => setCheckoutHandoff(null), []);
+
+  const checkout = useCheckoutState(handoff?.serviceType);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(handoff?.orderId ?? null);
+  const [showVoid, setShowVoid] = useState(false);
   // The order as it was when "Edit" was tapped: its updated_at is what tells
   // the server whether another device touched it meanwhile.
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
@@ -95,9 +104,12 @@ export default function CounterView() {
     );
   });
 
-  const currentSelected = selectedOrder
-    ? orders.find((o) => o.id === selectedOrder.id) ?? null
+  const currentSelected = selectedOrderId
+    ? orders.find((o) => o.id === selectedOrderId) ?? null
     : null;
+  // The Floor gets here before the refreshed list does.
+  const isOpeningOrder = !currentSelected && !!handoff && selectedOrderId === handoff.orderId && isRefetching;
+  const showDetail = !!currentSelected || isOpeningOrder;
 
   // Read subtotal/tax straight from the order — no `|| total_amount`
   // fallback. That fallback meant a legitimately-zero subtotal (a fully
@@ -267,7 +279,7 @@ export default function CounterView() {
           return;
         }
         checkout.resetAll();
-        setSelectedOrder(null);
+        setSelectedOrderId(null);
         setReceiptOrder(completed);
         setReceiptProvisional({ offlineRef: updated.offlineRef });
         return;
@@ -276,7 +288,7 @@ export default function CounterView() {
       const snapshot = buildSnapshotFromOrder(order);
       const entry = await enqueuePaymentForServerOrder(order.id, payment, clientCharge, snapshot, shift?.shift_id ?? null, clientUuid);
       checkout.resetAll();
-      setSelectedOrder(null);
+      setSelectedOrderId(null);
       setReceiptOrder(completed);
       setReceiptProvisional({ offlineRef: entry.offlineRef });
     } finally {
@@ -402,7 +414,7 @@ export default function CounterView() {
       .then(
         () => {
           checkout.resetAll();
-          setSelectedOrder(null);
+          setSelectedOrderId(null);
           setReceiptOrder(completed);
           setReceiptProvisional(null);
         },
@@ -431,7 +443,7 @@ export default function CounterView() {
       if (!(await confirmDialog(t("offline.confirmDiscardLocal")))) return;
       discardLocalEntry(currentSelected.__local.entryId).then(() => {
         checkout.resetAll();
-        setSelectedOrder(null);
+        setSelectedOrderId(null);
       });
       return;
     }
@@ -440,13 +452,17 @@ export default function CounterView() {
       return;
     }
 
-    if (!(await confirmDialog(t("counter.confirmVoid", { id: currentSelected.id.slice(0, 8) })))) return;
+    setShowVoid(true);
+  };
+
+  const confirmVoid = (orderId: string, reason: string) => {
     voidOrderMut.mutate(
-      { orderId: currentSelected.id, reason: checkout.voidReason.trim() || null },
+      { orderId, reason: reason || null },
       {
         onSuccess: () => {
           checkout.resetAll();
-          setSelectedOrder(null);
+          setSelectedOrderId(null);
+          setShowVoid(false);
         },
         onError: () => toast(t("counter.alertFailedVoid")),
       }
@@ -495,8 +511,18 @@ export default function CounterView() {
             onClose={() => {
               setReceiptOrder(null);
               setReceiptProvisional(null);
+              if (receiptOrder.id === handoff?.orderId) router.push("/pos/floor");
             }}
             provisional={receiptProvisional ?? undefined}
+          />
+        )}
+
+        {showVoid && currentSelected && (
+          <VoidDialog
+            orderLabel={String(currentSelected.order_number ?? currentSelected.id.slice(0, 8))}
+            isLoading={voidOrderMut.isPending}
+            onConfirm={(reason) => confirmVoid(currentSelected.id, reason)}
+            onClose={() => setShowVoid(false)}
           />
         )}
 
@@ -519,22 +545,40 @@ export default function CounterView() {
           onSearchChange={setSearchQuery}
           selectedOrderId={currentSelected?.id ?? null}
           onSelectOrder={(order) => {
-            setSelectedOrder(order);
+            setSelectedOrderId(order.id);
             checkout.selectOrder(order.service_type ?? "takeaway");
           }}
           currency={currency}
+          hiddenOnPhone={showDetail}
         />
 
         {/* Right: Checkout */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-background overflow-hidden">
-          {!currentSelected ? (
+        <div
+          className={cn(
+            "flex-1 min-w-0 min-h-0 flex-col bg-background overflow-hidden",
+            showDetail ? "flex" : "hidden md:flex"
+          )}
+        >
+          {isOpeningOrder ? (
+            <div className="flex-1 flex items-center justify-center">
+              <Loader2 className="w-8 h-8 animate-spin text-expresso/40" />
+            </div>
+          ) : !currentSelected ? (
             <div className="flex-1 flex flex-col items-center justify-center text-expresso/40">
               <Receipt className="w-16 h-16 mb-4 opacity-20" />
               <h3 className="text-lg font-medium text-expresso/70">{t("counter.selectOrder")}</h3>
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-4 md:p-5 lg:p-8 space-y-5 md:space-y-6 lg:space-y-8">
+              <button
+                type="button"
+                onClick={() => setSelectedOrderId(null)}
+                className="md:hidden shrink-0 min-h-[44px] px-4 flex items-center gap-2 text-sm font-medium text-expresso/70 border-b border-warm-roast/10 bg-card"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {t("counter.parkedOrders")} ({orders.length})
+              </button>
+              <div className="flex-1 overflow-y-auto p-4 md:p-5 lg:p-6 space-y-5">
                 <CheckoutSummary
                   order={currentSelected}
                   onEdit={
@@ -554,32 +598,6 @@ export default function CounterView() {
                   serviceChargeAmount={serviceChargeAmount}
                   serviceRatePct={serviceRatePct}
                   currency={currency}
-                />
-
-                {/* Discount — sits above Tip so the tip percentages are
-                    taken on what the customer actually owes. */}
-                <DiscountSection
-                  discountType={checkout.discountType}
-                  discountValue={checkout.discountValue}
-                  discountReason={checkout.discountReason}
-                  discountExceedsTotal={discountExceedsTotal}
-                  discountAmount={discountAmount}
-                  discountScope={scope}
-                  discountItems={checkout.discountItems}
-                  items={orderLines}
-                  itemPickerDisabled={itemPickerDisabled}
-                  noItemsSelected={discountNoItemsSelected}
-                  baseGross={base.gross}
-                  baseUnits={base.unitCount}
-                  currency={currency}
-                  currencySymbol={currencySymbol}
-                  onTypeChange={(v) => checkout.setField("discountType", v)}
-                  onValueChange={(v) => checkout.setField("discountValue", v)}
-                  onReasonChange={(v) => checkout.setField("discountReason", v)}
-                  onScopeChange={(v) => checkout.setField("discountScope", v)}
-                  onToggleItem={checkout.toggleDiscountItem}
-                  onItemQtyChange={checkout.setDiscountItemQty}
-                  onClear={checkout.clearDiscount}
                 />
 
                 {serviceEnabled && (
@@ -612,6 +630,33 @@ export default function CounterView() {
                   currency={currency}
                 />
 
+                {/* Below the payment because most sales have none. The key
+                    folds it away again for the next order. */}
+                <DiscountSection
+                  key={currentSelected.id}
+                  discountType={checkout.discountType}
+                  discountValue={checkout.discountValue}
+                  discountReason={checkout.discountReason}
+                  discountExceedsTotal={discountExceedsTotal}
+                  discountAmount={discountAmount}
+                  discountScope={scope}
+                  discountItems={checkout.discountItems}
+                  items={orderLines}
+                  itemPickerDisabled={itemPickerDisabled}
+                  noItemsSelected={discountNoItemsSelected}
+                  baseGross={base.gross}
+                  baseUnits={base.unitCount}
+                  currency={currency}
+                  currencySymbol={currencySymbol}
+                  onTypeChange={(v) => checkout.setField("discountType", v)}
+                  onValueChange={(v) => checkout.setField("discountValue", v)}
+                  onReasonChange={(v) => checkout.setField("discountReason", v)}
+                  onScopeChange={(v) => checkout.setField("discountScope", v)}
+                  onToggleItem={checkout.toggleDiscountItem}
+                  onItemQtyChange={checkout.setDiscountItemQty}
+                  onClear={checkout.clearDiscount}
+                />
+
                 <InvoiceSection
                   needsInvoice={checkout.needsInvoice}
                   onNeedsInvoiceChange={(v) => checkout.setField("needsInvoice", v)}
@@ -625,15 +670,8 @@ export default function CounterView() {
               </div>
 
               {/* Complete */}
-              <div className="p-4 md:p-5 lg:p-8 pt-3 lg:pt-4 border-t border-warm-roast/10 bg-card shrink-0 space-y-3">
-                <Input
-                  type="text"
-                  value={checkout.voidReason}
-                  onChange={(e) => checkout.setField("voidReason", e.target.value)}
-                  placeholder={t("counter.voidReasonPlaceholder")}
-                  className="text-sm"
-                />
-                <div className="flex flex-col sm:flex-row gap-3">
+              <div className="p-4 border-t border-warm-roast/10 bg-card shrink-0">
+                <div className="flex gap-3">
                   <Button
                     size="lg"
                     variant="secondary"
@@ -641,7 +679,7 @@ export default function CounterView() {
                     disabled={completeOrderMut.isPending || isQueueingPayment || (conn === "offline" && !currentSelected.__local)}
                     isLoading={voidOrderMut.isPending}
                     leftIcon={!voidOrderMut.isPending && <Ban className="w-5 h-5" />}
-                    className="w-full sm:w-auto text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-950/30"
+                    className="px-4 text-red-600 dark:text-red-400 border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-950/30"
                   >
                     {currentSelected.__local ? t("offline.discardLocal") : t("counter.void")}
                   </Button>
@@ -651,7 +689,7 @@ export default function CounterView() {
                     disabled={!canCompleteCheckout || voidOrderMut.isPending || isQueueingPayment}
                     isLoading={completeOrderMut.isPending || isQueueingPayment}
                     leftIcon={!completeOrderMut.isPending && <CheckCircle2 className="w-5 h-5" />}
-                    className="flex-1 bg-coffee-fruit hover:bg-fruit-light text-white border-transparent"
+                    className="flex-1 px-4 bg-coffee-fruit hover:bg-fruit-light text-white border-transparent"
                   >
                     {t("counter.completeCheckout")}
                   </Button>

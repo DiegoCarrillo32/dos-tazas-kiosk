@@ -97,6 +97,12 @@ import type { CartItem, CashMovementType, CountedBreakdown, DiscountType, Paymen
 const LONG_CACHE = 1000 * 60 * 10;  // 10 minutes – settings, tables, profiles
 const MED_CACHE  = 1000 * 60 * 5;   // 5 minutes  – admin lists
 const SHORT_CACHE = 1000 * 30;       // 30 seconds – orders, analytics
+/**
+ * For figures other devices change. Refetched when the screen comes back into
+ * view, which the app's default leaves off so a half-filled admin form isn't
+ * replaced under whoever is typing in it.
+ */
+const LIVE = { staleTime: SHORT_CACHE, refetchOnWindowFocus: true };
 
 /** Written on one device and read on another, so an open screen looks again every minute. */
 const EVERY_MINUTE = 1000 * 60;
@@ -267,7 +273,7 @@ export function useParkedOrders() {
   return useQuery({
     queryKey: queryKeys.parkedOrders,
     queryFn: fetchParkedOrders,
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -322,6 +328,11 @@ export function useOrdersRealtime(enabled = true): boolean {
         setConnected(isConnected);
         if (isConnected && !wasConnected) {
           kickOfflineSync();
+          // Changes made while this was disconnected (a tablet that slept)
+          // are never replayed, so ask for the current state.
+          qc.invalidateQueries({ queryKey: queryKeys.parkedOrders });
+          qc.invalidateQueries({ queryKey: queryKeys.todayAnalytics });
+          qc.invalidateQueries({ queryKey: queryKeys.currentShift });
         }
         wasConnected = isConnected;
       });
@@ -441,7 +452,7 @@ export function useTodayAnalytics() {
   return useQuery({
     queryKey: queryKeys.todayAnalytics,
     queryFn: fetchTodayAnalytics,
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -449,7 +460,7 @@ export function useCompletedOrders(startDate?: string, endDate?: string) {
   return useQuery({
     queryKey: queryKeys.completedOrders(startDate, endDate),
     queryFn: () => fetchCompletedOrders(startDate, endDate),
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -458,7 +469,7 @@ export function useOfflineSyncFlags() {
   return useQuery({
     queryKey: queryKeys.offlineSyncFlags,
     queryFn: () => fetchOfflineSyncFlags(),
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -467,7 +478,7 @@ export function useSalesSummary(startDate?: string, endDate?: string) {
     queryKey: queryKeys.analytics(startDate, endDate),
     queryFn: () => fetchSalesSummary(startDate!, endDate!),
     enabled: !!startDate && !!endDate,
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -476,7 +487,7 @@ export function useProfitReport(startDate?: string, endDate?: string) {
     queryKey: queryKeys.profitReport(startDate, endDate),
     queryFn: () => fetchProfitReport(startDate!, endDate!),
     enabled: !!startDate && !!endDate,
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -496,7 +507,7 @@ export function useCurrentShift() {
   return useQuery({
     queryKey: queryKeys.currentShift,
     queryFn: () => fetchShiftSummary(null),
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -505,7 +516,7 @@ export function useShiftSummary(shiftId: string | null) {
     queryKey: queryKeys.shiftSummary(shiftId ?? ""),
     queryFn: () => fetchShiftSummary(shiftId),
     enabled: !!shiftId,
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -513,7 +524,7 @@ export function useRecentShifts(limit = 30) {
   return useQuery({
     queryKey: queryKeys.recentShifts,
     queryFn: () => fetchRecentShifts(limit),
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -783,7 +794,7 @@ export function useStaffInvitations() {
   return useQuery({
     queryKey: queryKeys.staffInvitations,
     queryFn: fetchPendingInvitations,
-    staleTime: SHORT_CACHE,
+    ...LIVE,
   });
 }
 
@@ -1054,7 +1065,9 @@ export function useLogout() {
     }
 
     const supabase = createClient();
-    await supabase.auth.signOut();
+    // Only this device: the default signs the account out everywhere, and the
+    // same account is often open on the till.
+    await supabase.auth.signOut({ scope: "local" });
 
     resetProfileCache();
     qc.clear();

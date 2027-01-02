@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { Coffee, Plus, Minus, Trash2, Send, Loader2, X, ShoppingBag, Armchair, Search, Pencil, AlertTriangle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Banknote, Coffee, Plus, Minus, Trash2, Send, Loader2, X, ShoppingBag, Armchair, Search, Pencil, AlertTriangle } from "lucide-react";
 import type { MenuItem, ModifierOption, CartItem, SelectedModifier, Modifier, Order, OrderItem, ServiceType } from "@/lib/types";
 import {
   useCategories,
@@ -18,7 +19,8 @@ import {
   useCurrentShift,
 } from "@/lib/hooks";
 import { cartItemsToEditItems, fetchOrderNumber, isOrderChangedError } from "@/lib/queries";
-import { formatMoney, normalizeText } from "@/lib/utils";
+import { setCheckoutHandoff } from "@/lib/checkoutHandoff";
+import { cn, formatMoney, normalizeText } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Modal";
@@ -233,13 +235,18 @@ export default function FloorView({
   onClose?: (saved: boolean) => void;
 } = {}) {
   const t = useT();
+  const router = useRouter();
   const toast = useToast();
   const confirmDialog = useConfirm();
   const categoriesQuery = useCategories();
   const menuItemsQuery = useMenuItems();
-  const { data: categories = [] } = categoriesQuery;
+  const { data: allCategories = [] } = categoriesQuery;
   const { data: menuItems = [] } = menuItemsQuery;
-  const { data: tables = [] } = useTables();
+  const categories = useMemo(
+    () => allCategories.filter((c) => menuItems.some((m) => m.category_id === c.id)),
+    [allCategories, menuItems]
+  );
+  const { data: tables = [], isSuccess: tablesLoaded } = useTables();
   const { data: parkedOrders = [], refetch: refetchParkedOrders } = useParkedOrders();
   const { data: settings } = useLocationSettings();
   const modifiersQuery = useAllModifiers();
@@ -247,6 +254,9 @@ export default function FloorView({
   const { data: allModifiers = [] } = modifiersQuery;
   const { data: modifierMap = {} } = modifierMapQuery;
   const currency = settings?.currency ?? "CRC";
+  // With no tables and no servicio, every order is takeaway: nothing to choose.
+  const showService = !editOrder && (tables.length > 0 || !!settings?.table_service_enabled);
+  const takeawayOnly = !editOrder && !!settings && tablesLoaded && !showService;
 
   // Resolve each product's modifiers from cache so taps are instant (no fetch).
   const modsByItem = useMemo(() => {
@@ -305,11 +315,14 @@ export default function FloorView({
   const [serviceTypeOverride, setServiceTypeOverride] = useState<ServiceType | undefined>(undefined);
 
   const orderItems = cartOverride ?? restoredCart?.items ?? EMPTY_CART;
-  const selectedTableId = tableOverride !== undefined ? tableOverride : restoredCart?.tableId ?? null;
+  const selectedTableId = takeawayOnly
+    ? null
+    : tableOverride !== undefined ? tableOverride : restoredCart?.tableId ?? null;
   // A table always means table service, so it wins over a stale override:
   // the cashier cannot pick a table and still be on "para llevar".
-  const serviceType: ServiceType =
-    selectedTableId !== null
+  const serviceType: ServiceType = takeawayOnly
+    ? "takeaway"
+    : selectedTableId !== null
       ? "table"
       : serviceTypeOverride ?? restoredCart?.serviceType ?? "takeaway";
 
@@ -339,6 +352,8 @@ export default function FloorView({
     : serviceType === "table"
       ? t("floor.tableUnassigned")
       : t("common.takeaway");
+  // Adding to an open tab or editing isn't a sale to charge yet.
+  const canCharge = !editOrder && !openTab;
   const tabExistingTotal = openTab ? Number(openTab.total_amount) : 0;
 
   const [drawerItem, setDrawerItem] = useState<MenuItem | null>(null);
@@ -479,6 +494,7 @@ export default function FloorView({
   };
 
   const [isQueueing, setIsQueueing] = useState(false);
+  const [isCharging, setIsCharging] = useState(false);
   const isSending = createOrderMut.isPending || appendOrderMut.isPending || editOrderMut.isPending || isQueueing;
 
   const itemLabel = (count: number) => (count === 1 ? t("common.item") : t("common.items"));
@@ -489,7 +505,12 @@ export default function FloorView({
     clearFloorCart();
   };
 
-  const queueCart = async (clientUuid?: string) => {
+  const openCheckout = (orderId: string) => {
+    setCheckoutHandoff({ orderId, serviceType });
+    router.push("/pos/counter");
+  };
+
+  const queueCart = async (charge: boolean, clientUuid?: string) => {
     setIsQueueing(true);
     try {
       const entry = await enqueuePark(
@@ -504,6 +525,10 @@ export default function FloorView({
         clientUuid
       );
       finishSend();
+      if (charge) {
+        openCheckout(`local:${entry.id}`);
+        return;
+      }
       toast(t("floor.orderQueued", { ref: entry.offlineRef }), "success");
     } finally {
       setIsQueueing(false);
@@ -548,7 +573,9 @@ export default function FloorView({
       );
   };
 
-  const handleSend = () => {
+  /** `charge`: go straight to this order's checkout instead of leaving it waiting. */
+  const handleSend = (charge = false) => {
+    setIsCharging(charge);
     if (orderItems.length === 0) return;
 
     if (editOrder) {
@@ -595,7 +622,7 @@ export default function FloorView({
     }
 
     if (conn === "offline") {
-      void queueCart();
+      void queueCart(charge);
       return;
     }
 
@@ -610,6 +637,10 @@ export default function FloorView({
       .then(
         async (orderId) => {
           finishSend();
+          if (charge) {
+            openCheckout(orderId);
+            return;
+          }
           // The order number is what the cashier actually tells the
           // customer, but create_order returns only the uuid. Look it up
           // separately and fall back to a generic confirmation — a failure
@@ -632,7 +663,7 @@ export default function FloorView({
           // couldn't reach Supabase (flaky wifi, captive portal) — queue
           // it rather than showing an error and losing the cart.
           if (isNetworkError(err)) {
-            void queueCart(clientUuid);
+            void queueCart(charge, clientUuid);
           } else {
             toast(t("floor.failedToSendOrder"));
           }
@@ -703,7 +734,7 @@ export default function FloorView({
       {/* Left: Categories & Products */}
       <div className="flex-1 min-w-0 flex flex-col h-full md:border-r border-warm-roast/10 bg-card overflow-hidden">
         {/* Table selector — an edit keeps the order where it is. */}
-        {!editOrder && <div className="relative shrink-0 border-b border-warm-roast/10 bg-muted/30">
+        {showService && <div className="relative shrink-0 border-b border-warm-roast/10 bg-muted/30">
           <div className="flex items-center gap-2 overflow-x-auto px-4 py-1.5 hide-scrollbar">
             <span className="text-xs font-semibold text-expresso/50 uppercase tracking-wider shrink-0 pr-1">{t("floor.table")}</span>
             <button
@@ -1019,22 +1050,37 @@ export default function FloorView({
             <span className="text-expresso/60 font-medium">{openTab ? t("floor.tabTotal") : t("floor.total")}</span>
             <span className="text-2xl font-bold text-expresso">{formatMoney(tabExistingTotal + total, currency)}</span>
           </div>
-          <Button
-            size="lg"
-            onClick={handleSend}
-            disabled={orderItems.length === 0 || editUnchanged}
-            isLoading={isSending}
-            leftIcon={!isSending && <Send className="w-5 h-5" />}
-            className="w-full bg-coffee-fruit hover:bg-fruit-light text-white border-transparent"
-          >
-            {editOrder
-              ? t("floor.saveEdit")
-              : openTab
-              ? t("floor.addToTab", { name: selectedTableName })
-              : selectedTableId
-                ? t("floor.openTab", { name: selectedTableName })
-                : t("floor.sendToCounter")}
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              size="lg"
+              variant={canCharge ? "secondary" : "primary"}
+              onClick={() => handleSend()}
+              disabled={orderItems.length === 0 || editUnchanged || isSending}
+              isLoading={isSending && !isCharging}
+              leftIcon={!canCharge && <Send className="w-5 h-5" />}
+              className={cn("flex-1 whitespace-nowrap", canCharge && "px-3 text-sm")}
+            >
+              {editOrder
+                ? t("floor.saveEdit")
+                : openTab
+                ? t("floor.addToTab", { name: selectedTableName })
+                : selectedTableId
+                  ? t("floor.openTab", { name: selectedTableName })
+                  : t("floor.sendToCounter")}
+            </Button>
+            {canCharge && (
+              <Button
+                size="lg"
+                onClick={() => handleSend(true)}
+                disabled={orderItems.length === 0 || isSending}
+                isLoading={isSending && isCharging}
+                leftIcon={<Banknote className="w-5 h-5" />}
+                className="flex-1 px-3"
+              >
+                {t("floor.charge")}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </div>

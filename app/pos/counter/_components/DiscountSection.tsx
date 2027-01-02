@@ -1,8 +1,10 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
+import { Minus, Plus, Tag } from "lucide-react";
 import type { DiscountType, OrderItem } from "@/lib/types";
 import type { DiscountScope } from "../_hooks/useCheckoutState";
+import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { cn, formatMoney } from "@/lib/utils";
@@ -80,6 +82,16 @@ export function DiscountSection({
 }) {
   const t = useT();
   const itemsMode = discountScope === "items";
+  const [isOpen, setIsOpen] = useState(false);
+
+  // Most sales have no discount, so the options wait behind one button.
+  if (!isOpen) {
+    return (
+      <Button variant="secondary" onClick={() => setIsOpen(true)} leftIcon={<Tag className="w-4 h-4" />}>
+        {t("counter.addDiscount")}
+      </Button>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -225,7 +237,10 @@ export function DiscountSection({
         </button>
         <button
           type="button"
-          onClick={onClear}
+          onClick={() => {
+            onClear();
+            setIsOpen(false);
+          }}
           className="px-4 min-h-[44px] text-sm rounded-lg bg-warm-roast/10 text-expresso/70 hover:bg-warm-roast/20 transition-colors"
         >
           {t("counter.discountNone")}

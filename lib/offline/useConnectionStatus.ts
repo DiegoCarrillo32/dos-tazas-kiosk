@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
+
+const subscribe = (onChange: () => void) => {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+};
 
 /**
  * Plain browser online/offline — the "degraded" case (browser says online
@@ -12,20 +21,13 @@ import { useEffect, useState } from "react";
  * online/offline signal is enough (e.g. disabling refund/void buttons).
  */
 export function useConnectionStatus(): "online" | "offline" {
-  const [online, setOnline] = useState(
-    typeof navigator === "undefined" ? true : navigator.onLine
+  // The server always answers "online". Node has a `navigator` too, but with no
+  // `onLine`, which used to send every page with the offline banner in it.
+  const online = useSyncExternalStore(
+    subscribe,
+    () => navigator.onLine,
+    () => true
   );
-
-  useEffect(() => {
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
-    window.addEventListener("online", goOnline);
-    window.addEventListener("offline", goOffline);
-    return () => {
-      window.removeEventListener("online", goOnline);
-      window.removeEventListener("offline", goOffline);
-    };
-  }, []);
 
   return online ? "online" : "offline";
 }

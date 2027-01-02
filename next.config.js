@@ -18,6 +18,17 @@ const nextConfig = {
   // Baked in at build time, so every client and the SW registration agree
   // on one value for the life of a deploy.
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
 };
 
 export default nextConfig;

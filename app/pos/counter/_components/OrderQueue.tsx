@@ -5,7 +5,7 @@ import type { OrderItem } from "@/lib/types";
 import type { QueueOrder } from "@/lib/offline/useMergedParkedOrders";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
 
 /** The left-hand parked-orders list: search, live/pending badges, order cards. */
@@ -24,6 +24,7 @@ export function OrderQueue({
   selectedOrderId,
   onSelectOrder,
   currency,
+  hiddenOnPhone,
 }: {
   orders: QueueOrder[];
   filteredOrders: QueueOrder[];
@@ -39,6 +40,7 @@ export function OrderQueue({
   selectedOrderId: string | null;
   onSelectOrder: (order: QueueOrder) => void;
   currency: string;
+  hiddenOnPhone: boolean;
 }) {
   const t = useT();
 
@@ -47,7 +49,13 @@ export function OrderQueue({
   const itemLabel = (count: number) => (count === 1 ? t("common.item") : t("common.items"));
 
   return (
-    <div className="w-full md:w-[300px] lg:w-[320px] xl:w-1/3 border-b md:border-b-0 md:border-r border-warm-roast/10 bg-card flex flex-col basis-2/5 md:basis-auto min-h-0 md:h-full shrink-0">
+    <div
+      className={cn(
+        "w-full md:w-[300px] lg:w-[320px] xl:w-1/3 md:border-r border-warm-roast/10 bg-card flex-col flex-1 md:flex-none min-h-0 md:h-full",
+        // A phone shows the list or the order, never both.
+        hiddenOnPhone ? "hidden md:flex" : "flex"
+      )}
+    >
       <div className="p-4 border-b border-warm-roast/10 flex items-center justify-between shrink-0">
         <h2 className="font-bold text-lg text-expresso flex items-center gap-2">
           {t("counter.parkedOrders")}

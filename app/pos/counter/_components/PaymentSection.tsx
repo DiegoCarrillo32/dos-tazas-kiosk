@@ -1,10 +1,11 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { BanknoteIcon as Banknote, CreditCard, Smartphone } from "lucide-react";
 import type { PaymentMethod } from "@/lib/types";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { useT } from "@/lib/i18n/LanguageContext";
 
 /** Notes actually in circulation in Costa Rica. */
@@ -56,6 +57,11 @@ export function PaymentSection({
   currency: string;
 }) {
   const t = useT();
+  // The cash and SINPE fields open below the buttons, which can be out of view.
+  const detailsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    detailsRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [paymentMethod]);
 
   return (
     <div className="space-y-4">
@@ -71,11 +77,12 @@ export function PaymentSection({
             <button
               key={method}
               onClick={() => onSelectMethod(method)}
-              className={`p-4 rounded-xl border flex flex-col items-center gap-3 transition-all ${
+              className={cn(
+                "p-3 md:p-4 rounded-xl border flex flex-col items-center gap-2 transition-all",
                 paymentMethod === method
                   ? "bg-coffee-fruit text-white border-transparent shadow-md"
                   : "bg-card text-expresso/80 border-warm-roast/10 hover:border-warm-roast/40"
-              }`}
+              )}
             >
               <Icon className="w-6 h-6" />
               <span className="font-medium text-sm">{label}</span>
@@ -84,13 +91,13 @@ export function PaymentSection({
         })}
       </div>
       {paymentMethod === "sinpe" && (
-        <div className="mt-4 bg-card p-4 rounded-xl border border-warm-roast/10">
+        <div ref={detailsRef} className="mt-4 bg-card p-4 rounded-xl border border-warm-roast/10">
           <Label className="mb-2 block">{t("counter.referenceNumber")}</Label>
           <Input type="text" value={sinpeRef} onChange={(e) => onSinpeRefChange(e.target.value)} placeholder={t("counter.enterSinpeRef")} />
         </div>
       )}
       {paymentMethod === "cash" && (
-        <div className="mt-4 bg-card p-4 rounded-xl border border-warm-roast/10 space-y-3">
+        <div ref={detailsRef} className="mt-4 bg-card p-4 rounded-xl border border-warm-roast/10 space-y-3">
           <Label className="block">{t("counter.amountTendered")}</Label>
           <Input
             type="number"

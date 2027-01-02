@@ -74,7 +74,7 @@ export function Receipt({
             </div>
             {settings?.address && <div className="text-[11px]">{settings.address}</div>}
             {settings?.phone && <div className="text-[11px]">Tel: {settings.phone}</div>}
-            {settings?.tax_id && <div className="text-[11px]">Céd. Jurídica: {settings.tax_id}</div>}
+            {settings?.tax_id && <div className="text-[11px]">{t("counter.idNumber")}: {settings.tax_id}</div>}
           </div>
 
           <div className="border-t border-dashed border-expresso/40 my-2" />
@@ -167,9 +167,11 @@ export function Receipt({
               value={
                 order.payment_method === "sinpe"
                   ? "SINPE"
-                  : order.payment_method
-                    ? order.payment_method.charAt(0).toUpperCase() + order.payment_method.slice(1)
-                    : "—"
+                  : order.payment_method === "card"
+                    ? t("counter.card")
+                    : order.payment_method === "cash"
+                      ? t("counter.cash")
+                      : "—"
               }
             />
             {order.payment_reference && <Row label={t("receipt.reference")} value={order.payment_reference} />}

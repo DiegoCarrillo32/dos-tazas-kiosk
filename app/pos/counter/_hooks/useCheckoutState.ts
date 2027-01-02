@@ -27,7 +27,6 @@ export type CheckoutFormState = {
   serviceType: ServiceType;
   /** Don't charge the servicio on this one sale. */
   waiveService: boolean;
-  voidReason: string;
   needsInvoice: boolean;
   invoiceName: string;
   invoiceId: string;
@@ -46,7 +45,6 @@ const initialState: CheckoutFormState = {
   discountItems: {},
   serviceType: "takeaway",
   waiveService: false,
-  voidReason: "",
   needsInvoice: false,
   invoiceName: "",
   invoiceId: "",
@@ -60,7 +58,7 @@ type Action =
   | { type: "SET_DISCOUNT_ITEM_QTY"; orderItemId: string; quantity: number }
   // A discount belongs to the order it was keyed against; carrying it to
   // the next one would quietly comp a sale. The same is true of the
-  // customer's invoice details and the void reason: leaving those behind
+  // customer's invoice details: leaving those behind
   // put the PREVIOUS customer's name, cédula and email in front of the
   // next one, one "needs invoice" tick away from being filed against the
   // wrong person. Every per-order field resets here.
@@ -90,25 +88,7 @@ function reducer(state: CheckoutFormState, action: Action): CheckoutFormState {
       };
     }
     case "SELECT_ORDER":
-      return {
-        ...state,
-        paymentMethod: null,
-        sinpeRef: "",
-        tip: "",
-        tendered: "",
-        needsInvoice: false,
-        invoiceName: "",
-        invoiceId: "",
-        invoiceEmail: "",
-        voidReason: "",
-        discountValue: "",
-        discountReason: "",
-        // A waiver is granted to one customer, not to the till. Carrying
-        // it forward would quietly stop charging the servicio for the
-        // rest of the shift.
-        serviceType: action.serviceType,
-        waiveService: false,
-      };
+      return { ...initialState, serviceType: action.serviceType };
     case "RESET_ALL":
       return initialState;
     default:
@@ -123,8 +103,11 @@ function reducer(state: CheckoutFormState, action: Action): CheckoutFormState {
  * ad-hoc setter sequences, so the two spots that used to hand-roll them
  * can't drift apart from each other again.
  */
-export function useCheckoutState() {
-  const [state, dispatch] = useReducer(reducer, initialState);
+export function useCheckoutState(initialServiceType: ServiceType = "takeaway") {
+  const [state, dispatch] = useReducer(reducer, {
+    ...initialState,
+    serviceType: initialServiceType,
+  });
 
   const setField = <K extends keyof CheckoutFormState>(field: K, value: CheckoutFormState[K]) =>
     dispatch({ type: "SET_FIELD", field, value });

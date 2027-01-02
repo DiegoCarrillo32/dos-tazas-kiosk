@@ -37,7 +37,7 @@ export default function LoginPage() {
     });
 
     if (signInError) {
-      setError(signInError.message);
+      setError(t(signInError.code === "invalid_credentials" ? "login.invalidCredentials" : "login.failed"));
       setLoading(false);
     } else {
       // A full document navigation, not router.push: "/" resolves the

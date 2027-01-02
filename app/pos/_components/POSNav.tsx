@@ -71,7 +71,7 @@ export default function POSNav({
           <div className="bg-coffee-fruit p-2 rounded-md">
             <Coffee className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold text-lg hidden sm:block tracking-tight text-expresso">
+          <span className="font-bold text-lg hidden lg:block tracking-tight text-expresso">
             {t("nav.appName")}
           </span>
         </div>

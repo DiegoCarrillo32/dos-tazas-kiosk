@@ -47,9 +47,9 @@ export function CheckoutSummary({
     new Date(dateStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   return (
-    <div className="bg-card p-6 rounded-2xl border border-warm-roast/10 shadow-sm">
-      <div className="flex justify-between items-center mb-4">
-        <div>
+    <div className="bg-card p-4 lg:p-5 rounded-2xl border border-warm-roast/10 shadow-sm shadow-warm-roast/5">
+      <div className="flex items-center gap-3 mb-3">
+        <div className="flex-1 min-w-0">
           <h2 className="text-xl font-bold text-expresso">
             {t("counter.order")}{" "}
             {order.__local
@@ -70,17 +70,17 @@ export function CheckoutSummary({
               </span>
             )}
           </p>
-          {onEdit && (
-            <Button variant="secondary" size="sm" onClick={onEdit} leftIcon={<Pencil className="w-4 h-4" />} className="mt-2 min-h-[44px]">
-              {t("counter.editOrder")}
-            </Button>
-          )}
         </div>
-        <div className="text-3xl font-black text-expresso">
+        {onEdit && (
+          <Button variant="secondary" size="sm" onClick={onEdit} leftIcon={<Pencil className="w-4 h-4" />} className="min-h-[44px] shrink-0">
+            {t("counter.editOrder")}
+          </Button>
+        )}
+        <div className="text-2xl md:text-3xl font-bold text-expresso tabular-nums shrink-0">
           {formatMoney(totalDue, currency)}
         </div>
       </div>
-      <div className="space-y-2 border-t border-warm-roast/10 pt-4">
+      <div className="space-y-2 border-t border-warm-roast/10 pt-3">
         {(order.order_items ?? []).map((item: OrderItem) => (
           <div key={item.id} className="flex justify-between items-start text-sm">
             <div>
@@ -109,7 +109,7 @@ export function CheckoutSummary({
         ))}
       </div>
       {/* Money breakdown */}
-      <div className="space-y-1.5 border-t border-warm-roast/10 mt-4 pt-4 text-sm">
+      <div className="space-y-1 border-t border-warm-roast/10 mt-3 pt-3 text-sm">
         {discountAmount > 0 && (
           <>
             {/* With a discount the breakdown starts from the list price of
@@ -159,10 +159,6 @@ export function CheckoutSummary({
             <span>{formatMoney(tipAmount, currency)}</span>
           </div>
         )}
-        <div className="flex justify-between font-bold text-expresso pt-1.5 border-t border-warm-roast/10 mt-1.5">
-          <span>{t("floor.total")}</span>
-          <span>{formatMoney(totalDue, currency)}</span>
-        </div>
       </div>
     </div>
   );

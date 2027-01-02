@@ -72,6 +72,9 @@ describe("createEphemeralClient", () => {
     // which is exactly why the invite client must not come from it.
     expect(createClient()).toBe(shared);
     expect(createEphemeralClient()).not.toBe(shared);
+
+    // Let it finish loading its session before the fake document goes away.
+    await shared.auth.getSession();
   });
 
   it("signing up a new account leaves the admin's session untouched", async () => {

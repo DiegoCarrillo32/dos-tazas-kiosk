@@ -28,11 +28,29 @@ const STATIC_CACHE = `dostazas-static-${CACHE_VERSION}`;
 const SHELL_URLS = ["/pos/floor", "/pos/counter", "/offline"];
 const NAV_TIMEOUT_MS = 3000;
 
+// The pages and the scripts they load. Without the scripts, a page nobody has
+// opened since the last deploy comes up blank offline.
+async function warmShell() {
+  const shell = await caches.open(SHELL_CACHE);
+  await shell.addAll(SHELL_URLS);
+  const assets = new Set();
+  for (const url of SHELL_URLS) {
+    const html = await (await shell.match(url)).text();
+    for (const [asset] of html.matchAll(/\/_next\/static\/[\w./~-]+\.(?:js|css)/g)) {
+      assets.add(asset);
+    }
+  }
+  const cache = await caches.open(STATIC_CACHE);
+  await Promise.all(
+    [...assets].map(async (asset) => {
+      if (!(await cache.match(asset))) await cache.add(asset);
+    })
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_URLS))
+    warmShell()
       .catch(() => {
         // A cold install before login (no session cookie yet) may 307 to
         // /login for /pos/*; addAll then fails on the redirected response.
@@ -67,11 +85,7 @@ self.addEventListener("message", (event) => {
     self.skipWaiting();
   }
   if (event.data?.type === "WARM_SHELL") {
-    event.waitUntil(
-      caches.open(SHELL_CACHE).then((cache) =>
-        cache.addAll(SHELL_URLS).catch(() => {})
-      )
-    );
+    event.waitUntil(warmShell().catch(() => {}));
   }
   if (event.data?.type === "CLEAR_SHELL") {
     // /pos/floor and /pos/counter render THIS user's data server-side
